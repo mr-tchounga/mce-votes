@@ -26,13 +26,14 @@ npm run build && npm test    # API tests on a throwaway database
 - `lib/`: database, sessions, voting rules, location helper, `lang/fr.json` and `lang/en.json`
 
 ## Roles
-- **Voter**: picks a category (plus its code if private), chooses or rates, gives name, phone, group and location, then validates. One vote per phone per category.
+- **Voter**: picks a category (plus its code if private), chooses or rates, gives name, phone and group, then validates. Location is asked only when that category requires it. One vote per phone per category.
 - **Jury / representative**: 6-character code at `/access`. Sees voters of all groups, never what they voted for.
 - **Admin**: `/admin` with `ADMIN_KEY`. Event, categories, criteria, groups, nominees and photos, representatives, jury, codes, results.
 
 ## Voting modes
 The event sets a default; each category can override it: one nominee, one or more, or rating.
 Rating criteria belong to the category and must total exactly 100 before it can be voted on.
+Location works the same way: the event default applies to every category, and a category can require it or turn it off. A category that already has votes cannot change mode or location.
 
 ## Differences from the Laravel version
 - The database starts empty. Laravel data is not imported.

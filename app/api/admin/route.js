@@ -27,6 +27,18 @@ const modeOrNull = (v) => {
   if (!MODES.includes(v)) throw new Fail('invalid');
   return v;
 };
+/** null inherits the event. 1 requires a position, 0 does not. */
+const locateOrNull = (v) => {
+  if (v === '' || v == null) return null;
+  if (v === true || v === 1 || v === '1') return 1;
+  if (v === false || v === 0 || v === '0') return 0;
+  throw new Fail('invalid');
+};
+const locateFlag = (v) => {
+  const n = locateOrNull(v);
+  if (n == null) throw new Fail('invalid');
+  return n;
+};
 const find = async (table, id) => {
   const row = await one(`SELECT * FROM ${table} WHERE id = ?`, [Number(id) || 0]);
   if (!row) throw new Fail('invalid', 404);
@@ -41,25 +53,36 @@ const photo = (v) => {
 const actions = {
   async saveEvent(b) {
     if (!['parish', 'district'].includes(b.level) || !MODES.includes(b.mode)) throw new Fail('invalid');
-    // Changing the default must not change categories that already have votes.
-    if (b.mode !== (await settings()).mode) {
+    const locate = locateFlag(b.locate);
+    const cfg = await settings();
+    // Changing a default must not change categories that already have votes and still inherit it.
+    if (b.mode !== cfg.mode) {
       if (await one('SELECT 1 FROM ballots x JOIN categories c ON c.id = x.category_id WHERE c.mode IS NULL')) throw new Fail('locked_mode', 409);
     }
-    await q('UPDATE settings SET title = ?, level = ?, mode = ?, is_open = ?', [name(b.title), b.level, b.mode, b.is_open ? 1 : 0]);
+    if (locate !== (cfg.locate ? 1 : 0)) {
+      if (await one('SELECT 1 FROM ballots x JOIN categories c ON c.id = x.category_id WHERE c.locate IS NULL')) throw new Fail('locked_locate', 409);
+    }
+    await q('UPDATE settings SET title = ?, level = ?, mode = ?, is_open = ?, locate = ?', [name(b.title), b.level, b.mode, b.is_open ? 1 : 0, locate]);
   },
   async addCategory(b) {
     const priv = b.is_private ? 1 : 0;
-    await q('INSERT INTO categories (name, ord, mode, is_private, access_code) VALUES (?, (SELECT COALESCE(MAX(ord), 0) + 1 FROM categories), ?, ?, ?)',
-      [name(b.name), modeOrNull(b.mode), priv, priv ? newCode() : null]);
+    await q('INSERT INTO categories (name, ord, mode, locate, is_private, access_code) VALUES (?, (SELECT COALESCE(MAX(ord), 0) + 1 FROM categories), ?, ?, ?, ?)',
+      [name(b.name), modeOrNull(b.mode), locateOrNull(b.locate), priv, priv ? newCode() : null]);
   },
   async categorySettings(b) {
     const c = await find('categories', b.id);
-    const mode = modeOrNull(b.mode), priv = b.is_private ? 1 : 0, def = (await settings()).mode;
-    if ((mode || def) !== (c.mode || def)) {
-      if (await one('SELECT 1 FROM ballots WHERE category_id = ?', [c.id])) throw new Fail('locked_mode', 409);
+    const mode = modeOrNull(b.mode), locate = locateOrNull(b.locate), priv = b.is_private ? 1 : 0;
+    const cfg = await settings();
+    const voted = () => one('SELECT 1 FROM ballots WHERE category_id = ?', [c.id]);
+    if ((mode || cfg.mode) !== (c.mode || cfg.mode)) {
+      if (await voted()) throw new Fail('locked_mode', 409);
     }
-    await q('UPDATE categories SET mode = ?, is_private = ?, access_code = ? WHERE id = ?',
-      [mode, priv, priv ? c.access_code || newCode() : null, c.id]);
+    const was = c.locate == null ? (cfg.locate ? 1 : 0) : (c.locate ? 1 : 0);
+    if ((locate == null ? (cfg.locate ? 1 : 0) : locate) !== was) {
+      if (await voted()) throw new Fail('locked_locate', 409);
+    }
+    await q('UPDATE categories SET mode = ?, locate = ?, is_private = ?, access_code = ? WHERE id = ?',
+      [mode, locate, priv, priv ? c.access_code || newCode() : null, c.id]);
   },
   async categoryCode(b) {
     await q('UPDATE categories SET access_code = ? WHERE id = ? AND is_private = 1', [newCode(), Number(b.id)]);

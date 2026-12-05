@@ -18,8 +18,11 @@ export const POST = route(async (req) => {
   if (!/^(\+?237)?[26]\d{8}$/.test(phone)) throw new Fail('bad_phone');
   const group = await one('SELECT id FROM vote_groups WHERE id = ?', [Number(b.group_id) || 0]);
   if (!group) throw new Fail('bad_group');
-  const { lat, lng, accuracy } = b;
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Fail('geo_required');
+  let lat = null, lng = null, accuracy = null;
+  if (c.eff_locate) {
+    ({ lat, lng, accuracy } = b);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Fail('geo_required');
+  }
 
   const nominees = (await q('SELECT id FROM nominees WHERE category_id = ?', [c.id])).map((n) => n.id);
   const criteria = c.eff_mode === 'rating' ? await q('SELECT id, score FROM criteria WHERE category_id = ?', [c.id]) : [];

@@ -46,6 +46,7 @@ try {
   let d = await admin('/api/admin');
   const [single, multi, rating, secret] = d.categories, [g1, g2] = d.groups;
   check('category follows event mode', single.eff_mode === 'single');
+  check('location follows the event', single.eff_locate === 1 && multi.eff_locate === 1);
   check('private category has a 6-char code', /^[A-Z2-9]{6}$/.test(secret.access_code));
   for (const c of d.categories) for (const n of ['X', 'Y']) await act('addNominee', { name: `${c.name} ${n}`, category_id: c.id });
   d = await admin('/api/admin');
@@ -72,7 +73,11 @@ try {
   check('bad phone refused', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]], phone: '123' }))).error === 'bad_phone');
   check('single vote saved', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]] }))).status === 200);
   check('same number (+237 form) refused', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[1]], phone: '+237 699 000 001' }))).error === 'dup');
-  check('multiple vote saved', (await voter('/api/vote', ballot(multi, { nominees: noms(multi) }))).status === 200);
+  check('category can turn location off', (await act('categorySettings', { id: multi.id, mode: 'multiple', locate: '0' })).status === 200);
+  const located = await admin('/api/admin');
+  check('that category no longer requires location', located.categories.find((c) => c.id === multi.id).eff_locate === 0);
+  check('other categories still inherit location', located.categories.find((c) => c.id === single.id).eff_locate === 1);
+  check('vote saved without location', (await voter('/api/vote', ballot(multi, { nominees: noms(multi), lat: undefined, lng: undefined }))).status === 200);
 
   const [r1, r2] = noms(rating);
   const full = { [r1]: { [k1.id]: '7', [k2.id]: '93' }, [r2]: { [k1.id]: '0', [k2.id]: '50' } };
@@ -99,8 +104,12 @@ try {
   check('rating results are averages /100', String(values(rating)) === '100,50');
   check('totals', res.votes === 4 && res.voters === 2);
 
-  check('mode locked once voted', (await act('categorySettings', { id: multi.id, mode: 'single' })).error === 'locked_mode');
+  check('mode locked once voted', (await act('categorySettings', { id: multi.id, mode: 'single', locate: '0' })).error === 'locked_mode');
+  check('location locked once voted', (await act('categorySettings', { id: multi.id, mode: 'multiple', locate: '1' })).error === 'locked_locate');
   check('event mode locked when a default category has votes', (await act('saveEvent', { ...d.settings, mode: 'rating' })).error === 'locked_mode');
+  check('event location locked when a default category has votes', (await act('saveEvent', { ...d.settings, locate: 0 })).error === 'locked_locate');
+  const multiVotes = res.latest.filter((b) => b.category === 'Multi');
+  check('no coordinates stored when location is off', multiVotes.length === 2 && multiVotes.every((b) => b.lat == null && b.lng == null));
   check('voted nominee cannot be deleted', (await act('remove', { type: 'nominee', id: r1 })).error === 'in_use');
   check('used criterion cannot be deleted', (await act('remove', { type: 'criterion', id: k1.id })).error === 'in_use');
   check('used group cannot be deleted', (await act('remove', { type: 'group', id: g1.id })).error === 'in_use');

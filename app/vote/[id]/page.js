@@ -43,10 +43,11 @@ export default function Ballot({ params }) {
     setError('');
     if (data.category.eff_mode !== 'rating' && !picked.length) return setError('bad_selection');
     setSending(true);
-    const position = location || (await ask()); // ask now if the voter has not shared it yet
-    if (position) {
+    const needsLocation = !!data.category.eff_locate;
+    const position = needsLocation ? (location || (await ask())) : null; // ask now if the voter has not shared it yet
+    if (!needsLocation || position) {
       try {
-        await api('/api/vote', { category_id: data.category.id, ...details, ...position, nominees: picked, scores });
+        await api('/api/vote', { category_id: data.category.id, ...details, ...(position || {}), nominees: picked, scores });
         router.push('/vote/done');
         return;
       } catch (e) {
@@ -119,7 +120,7 @@ export default function Ballot({ params }) {
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </div>
-          <div className="col-12"><LocationField location={location} failure={failure} busy={locating} ask={ask} /></div>
+          {!!category.eff_locate && <div className="col-12"><LocationField location={location} failure={failure} busy={locating} ask={ask} /></div>}
           <div className="col-12"><Alert message={error} /><button className="btn btn-warning w-100 fw-bold" disabled={sending}>{t('ok_btn')}</button></div>
         </div></div></div>
       </form>

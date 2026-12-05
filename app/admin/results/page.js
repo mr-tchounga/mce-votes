@@ -30,7 +30,7 @@ export default function Results() {
         {data.latest.map((b) => (
           <li className="list-group-item d-flex justify-content-between" key={b.id}>
             <span>{b.phone} → {b.category}</span>
-            <a target="_blank" rel="noopener noreferrer" href={`https://www.openstreetmap.org/?mlat=${b.lat}&mlon=${b.lng}#map=16/${b.lat}/${b.lng}`}>📍 ±{b.accuracy} m</a>
+            {b.lat == null ? <span className="text-secondary">{t('locate_off')}</span> : <a target="_blank" rel="noopener noreferrer" href={`https://www.openstreetmap.org/?mlat=${b.lat}&mlon=${b.lng}#map=16/${b.lat}/${b.lng}`}>📍 ±{b.accuracy} m</a>}
           </li>))}
         {!data.latest.length && <li className="list-group-item text-secondary">{t('empty')}</li>}
       </ul>

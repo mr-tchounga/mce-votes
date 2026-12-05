@@ -20,6 +20,11 @@ export default function Event() {
       <label className="form-label">{t('default_mode')}</label>
       <ModeSelect className="mb-1" value={form.mode} onChange={set('mode')} />
       <div className="form-text mb-3">{t('default_mode_help')}</div>
+      <div className="form-check form-switch mb-1">
+        <input className="form-check-input" type="checkbox" id="locate" checked={!!Number(form.locate)} onChange={(e) => setForm({ ...form, locate: e.target.checked ? 1 : 0 })} />
+        <label className="form-check-label" htmlFor="locate">{t('default_locate')}</label>
+      </div>
+      <div className="form-text mb-3">{t('default_locate_help')}</div>
       <div className="form-check form-switch mb-3">
         <input className="form-check-input" type="checkbox" id="open" checked={!!form.is_open} onChange={(e) => setForm({ ...form, is_open: e.target.checked })} />
         <label className="form-check-label" htmlFor="open">{t('voting_open')}</label>
