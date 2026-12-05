@@ -44,6 +44,7 @@
  "bad_code": "Code incorrect.",
  "voters_t": "Liste des votants",
  "hidden": "Les choix de vote ne sont pas visibles ici.",
+ "jury_choices": "Vous voyez le choix de chaque votant.",
  "search": "Rechercher",
  "all": "Tous",
  "signout": "Déconnexion",

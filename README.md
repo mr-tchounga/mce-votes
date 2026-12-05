@@ -27,7 +27,8 @@ npm run build && npm test    # API tests on a throwaway database
 
 ## Roles
 - **Voter**: picks a category (plus its code if private), chooses or rates, gives name, phone and group, then validates. Location is asked only when that category requires it. One vote per phone per category.
-- **Jury / representative**: 6-character code at `/access`. Sees voters of all groups, never what they voted for.
+- **Jury**: 6-character code at `/access`. Sees voters of all groups and what they chose.
+- **Representative**: 6-character code at `/access`. Sees voters of all groups, never what they voted for.
 - **Admin**: `/admin` with `ADMIN_KEY`. Event, categories, criteria, groups, nominees and photos, representatives, jury, codes, results.
 
 ## Voting modes

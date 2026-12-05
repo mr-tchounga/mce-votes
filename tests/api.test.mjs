@@ -125,7 +125,18 @@ try {
   check('representative signs in', (await chief('/api/access', { code })).status === 200);
   const list = await chief('/api/access/voters');
   check('sees all groups', list.total === 2 && new Set(list.voters.map((v) => v.group_id)).size === 2);
-  check('never sees choices or location', !/nominee|"lat"|score/.test(JSON.stringify(list.voters)));
+  check('representative never sees choices or location', !/nominee|"lat"|score|ballot/.test(JSON.stringify(list.voters)));
+  const juryId = d.people.find((p) => p.role === 'jury').id;
+  const { code: juryCode } = await act('personCode', { id: juryId });
+  const judge = client('10.0.0.4');
+  check('jury signs in', (await judge('/api/access', { code: juryCode })).status === 200);
+  const seen = await judge('/api/access/voters');
+  const jean = seen.voters.find((v) => v.phone === '699000001');
+  const ratingPick = jean.ballots.find((b) => b.category === 'Rating').picks.find((p) => p.nominee === 'Rating X');
+  check('jury sees selections', jean.ballots.some((b) => b.picks.some((p) => p.nominee === 'Single X'))
+    && jean.ballots.some((b) => b.picks.map((p) => p.nominee).sort().join() === 'Multi X,Multi Y'));
+  check('jury sees rating scores', ratingPick.total === 100 && ratingPick.scores.length === 2);
+  check('jury does not see location', !/"lat"/.test(JSON.stringify(seen.voters)));
   check('search and group filter', (await chief('/api/access/voters?q=677')).total === 1 && (await chief(`/api/access/voters?group=${g1.id}`)).total === 1);
   check('representative is not admin', (await chief('/api/admin')).status === 401 && (await chief('/api/admin/results')).status === 401);
   await act('personCode', { id: chiefId });

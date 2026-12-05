@@ -26,13 +26,13 @@ export default function Access() {
           <span className="badge text-bg-secondary">{t(user.role === 'jury' ? 'jury' : 'chief')}</span></div>
         <button className="btn btn-sm btn-outline-secondary" onClick={logout}>{t('signout')}</button>
       </div>
-      <p className="text-secondary mt-2">{t('hidden')}</p>
-      <VoterList onExpired={() => { setUser(null); setError('expired'); }} />
+      <p className="text-secondary mt-2">{t(user.role === 'jury' ? 'jury_choices' : 'hidden')}</p>
+      <VoterList jury={user.role === 'jury'} onExpired={() => { setUser(null); setError('expired'); }} />
     </>
   );
 }
 
-function VoterList({ onExpired }) {
+function VoterList({ jury, onExpired }) {
   const { t } = useI18n();
   const [query, setQuery] = useState({ q: '', group: '', page: 1 });
   const [draft, setDraft] = useState('');
@@ -59,9 +59,21 @@ function VoterList({ onExpired }) {
       </form>
       <ul className="list-group mb-3">
         {data.voters.map((v) => (
-          <li className="list-group-item d-flex justify-content-between align-items-center" key={`${v.phone}-${v.group_id}`}>
-            <div><strong>{v.first_name} {v.last_name}</strong><br /><small className="text-secondary">{v.phone} · {v.group_name}</small></div>
-            <span className="badge text-bg-secondary">{v.cats}/{data.categories} {t('cat')}</span>
+          <li className="list-group-item" key={`${v.phone}-${v.group_id}`}>
+            <div className="d-flex justify-content-between align-items-center">
+              <div><strong>{v.first_name} {v.last_name}</strong><br /><small className="text-secondary">{v.phone} · {v.group_name}</small></div>
+              <span className="badge text-bg-secondary">{v.cats}/{data.categories} {t('cat')}</span>
+            </div>
+            {jury && v.ballots?.map((b) => (
+              <div className="mt-2 small" key={b.category_id}>
+                <div className="fw-semibold">{b.category}</div>
+                {b.picks.map((p) => (
+                  <div className="text-secondary" key={p.nominee}>
+                    {p.nominee}
+                    {p.scores?.map((s) => ` · ${s.criterion} ${s.score}/${s.max}`).join('')}
+                    {p.total != null ? ` (${p.total}/100)` : ''}
+                  </div>))}
+              </div>))}
           </li>))}
         {!data.voters.length && <li className="list-group-item text-secondary">{t('none_voters')}</li>}
       </ul>
