@@ -1,0 +1,139 @@
+// End-to-end API test. Run `npm run build` first, then `npm test`. Uses a throwaway database.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import assert from 'node:assert/strict';
+
+const dir = mkdtempSync(join(tmpdir(), 'mce-')), port = 3999, base = `http://localhost:${port}`;
+const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], {
+  stdio: ['ignore', 'ignore', 'inherit'],
+  env: { ...process.env, ADMIN_KEY: 'test-admin-key', SESSION_SECRET: 'x'.repeat(40), DATABASE_URL: `file:${join(dir, 't.db')}` },
+});
+
+function client(ip = '10.0.0.1') {
+  const jar = {};
+  const call = async (path, data, method) => {
+    const res = await fetch(base + path, {
+      method: method || (data === undefined ? 'GET' : 'POST'),
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip, cookie: Object.entries(jar).map((e) => e.join('=')).join('; ') },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    });
+    for (const c of res.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); jar[k] = v; }
+    return { status: res.status, ...(await res.json().catch(() => ({}))) };
+  };
+  return call;
+}
+
+let passed = 0;
+const check = (label, condition) => { assert.ok(condition, label); passed++; console.log('ok  ', label); };
+
+try {
+  for (let i = 0; ; i++) {
+    try { await fetch(base + '/api/categories'); break; } catch (e) { if (i > 50) throw e; await new Promise((r) => setTimeout(r, 200)); }
+  }
+  const admin = client(), act = (action, p) => admin('/api/admin', { action, ...p });
+  check('admin data needs sign-in', (await admin('/api/admin')).status === 401);
+  check('wrong admin key refused', (await admin('/api/admin/session', { key: 'nope' })).status === 401);
+  check('admin signs in', (await admin('/api/admin/session', { key: 'test-admin-key' })).status === 200);
+
+  await act('addGroup', { name: 'Paroisse A' });
+  await act('addGroup', { name: 'Paroisse B' });
+  await act('addCategory', { name: 'Single', mode: '' });
+  await act('addCategory', { name: 'Multi', mode: 'multiple' });
+  await act('addCategory', { name: 'Rating', mode: 'rating' });
+  await act('addCategory', { name: 'Secret', mode: 'single', is_private: true });
+  let d = await admin('/api/admin');
+  const [single, multi, rating, secret] = d.categories, [g1, g2] = d.groups;
+  check('category follows event mode', single.eff_mode === 'single');
+  check('private category has a 6-char code', /^[A-Z2-9]{6}$/.test(secret.access_code));
+  for (const c of d.categories) for (const n of ['X', 'Y']) await act('addNominee', { name: `${c.name} ${n}`, category_id: c.id });
+  d = await admin('/api/admin');
+  const noms = (c) => d.nominees.filter((n) => n.category_id === c.id).map((n) => n.id);
+
+  const voter = client('10.0.0.2');
+  const geo = { lat: 4.05, lng: 9.7, accuracy: 12 };
+  const ballot = (c, extra) => ({ category_id: c.id, first_name: 'Jean', last_name: 'Test', phone: '699000001', group_id: g1.id, ...geo, ...extra });
+
+  check('rating category not ready without criteria', (await voter(`/api/ballot/${rating.id}`)).error === 'not_ready');
+  await act('addCriterion', { category_id: rating.id, name: 'Seven', score: 7 });
+  check('criteria cannot exceed 100', (await act('addCriterion', { category_id: rating.id, name: 'Too much', score: 94 })).error === 'over100');
+  await act('addCriterion', { category_id: rating.id, name: 'Rest', score: 93 });
+  const page = await voter(`/api/ballot/${rating.id}`);
+  check('rating category ready at 100', page.criteria?.length === 2);
+  const [k1, k2] = page.criteria;
+
+  const publicList = JSON.stringify(await voter('/api/categories'));
+  check('public list never carries codes', !publicList.includes(secret.access_code) && !publicList.includes('access_code'));
+
+  check('single refuses two nominees', (await voter('/api/vote', ballot(single, { nominees: noms(single) }))).error === 'bad_selection');
+  check('foreign nominee refused', (await voter('/api/vote', ballot(single, { nominees: [noms(multi)[0]] }))).error === 'bad_selection');
+  check('location required', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]], lat: undefined }))).error === 'geo_required');
+  check('bad phone refused', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]], phone: '123' }))).error === 'bad_phone');
+  check('single vote saved', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]] }))).status === 200);
+  check('same number (+237 form) refused', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[1]], phone: '+237 699 000 001' }))).error === 'dup');
+  check('multiple vote saved', (await voter('/api/vote', ballot(multi, { nominees: noms(multi) }))).status === 200);
+
+  const [r1, r2] = noms(rating);
+  const full = { [r1]: { [k1.id]: '7', [k2.id]: '93' }, [r2]: { [k1.id]: '0', [k2.id]: '50' } };
+  check('rating needs every nominee', (await voter('/api/vote', ballot(rating, { scores: { [r1]: full[r1] } }))).error === 'bad_scores');
+  check('8 on a criterion of 7 refused', (await voter('/api/vote', ballot(rating, { scores: { ...full, [r1]: { [k1.id]: 8, [k2.id]: 1 } } }))).error === 'bad_scores');
+  check('rating saved', (await voter('/api/vote', ballot(rating, { scores: full }))).status === 200);
+
+  check('locked category shows no nominees', (await voter(`/api/ballot/${secret.id}`)).locked === true);
+  check('locked category refuses a vote', (await voter('/api/vote', ballot(secret, { nominees: [noms(secret)[0]] }))).status === 403);
+  check('wrong code refused', (await voter(`/api/ballot/${secret.id}/unlock`, { code: 'AAAAAA' })).status === 401);
+  check('right code unlocks', (await voter(`/api/ballot/${secret.id}/unlock`, { code: secret.access_code.toLowerCase() })).status === 200);
+  check('unlocked page lists nominees', (await voter(`/api/ballot/${secret.id}`)).nominees?.length === 2);
+  await act('categoryCode', { id: secret.id });
+  check('code reset locks it again', (await voter(`/api/ballot/${secret.id}`)).locked === true);
+
+  // Simultaneous submissions from one number: exactly one is kept.
+  const race = await Promise.all([1, 2, 3, 4].map(() => voter('/api/vote', ballot(multi, { phone: '677000002', group_id: g2.id, nominees: [noms(multi)[0]] }))));
+  check('concurrent duplicates: one accepted', race.filter((r) => r.status === 200).length === 1 && race.filter((r) => r.error === 'dup').length === 3);
+
+  const res = await admin('/api/admin/results');
+  const values = (c) => res.categories.find((x) => x.id === c.id).nominees.map((n) => n.value);
+  check('single results count votes', String(values(single)) === '1,0');
+  check('multiple results count selections', String(values(multi)) === '2,1');
+  check('rating results are averages /100', String(values(rating)) === '100,50');
+  check('totals', res.votes === 4 && res.voters === 2);
+
+  check('mode locked once voted', (await act('categorySettings', { id: multi.id, mode: 'single' })).error === 'locked_mode');
+  check('event mode locked when a default category has votes', (await act('saveEvent', { ...d.settings, mode: 'rating' })).error === 'locked_mode');
+  check('voted nominee cannot be deleted', (await act('remove', { type: 'nominee', id: r1 })).error === 'in_use');
+  check('used criterion cannot be deleted', (await act('remove', { type: 'criterion', id: k1.id })).error === 'in_use');
+  check('used group cannot be deleted', (await act('remove', { type: 'group', id: g1.id })).error === 'in_use');
+
+  await act('addPerson', { role: 'chief', name: 'Chief', group_id: g1.id });
+  await act('addPerson', { role: 'jury', name: 'Judge' });
+  d = await admin('/api/admin');
+  const chiefId = d.people.find((p) => p.role === 'chief').id;
+  const { code } = await act('personCode', { id: chiefId });
+  check('person code returned once, never listed', /^[A-Z2-9]{6}$/.test(code) && !JSON.stringify(await admin('/api/admin')).includes(code));
+  const chief = client('10.0.0.3');
+  check('voter list needs a code', (await chief('/api/access/voters')).status === 401);
+  check('representative signs in', (await chief('/api/access', { code })).status === 200);
+  const list = await chief('/api/access/voters');
+  check('sees all groups', list.total === 2 && new Set(list.voters.map((v) => v.group_id)).size === 2);
+  check('never sees choices or location', !/nominee|"lat"|score/.test(JSON.stringify(list.voters)));
+  check('search and group filter', (await chief('/api/access/voters?q=677')).total === 1 && (await chief(`/api/access/voters?group=${g1.id}`)).total === 1);
+  check('representative is not admin', (await chief('/api/admin')).status === 401 && (await chief('/api/admin/results')).status === 401);
+  await act('personCode', { id: chiefId });
+  check('code reset ends the session', (await chief('/api/access/voters')).status === 401);
+
+  await act('saveEvent', { ...d.settings, is_open: false });
+  check('closed voting refused', (await voter('/api/vote', ballot(single, { phone: '655000003', nominees: [noms(single)[0]] }))).error === 'closed');
+
+  const guesser = client('10.0.0.9');
+  let last;
+  for (let i = 0; i < 11; i++) last = await guesser('/api/access', { code: 'ZZZZZZ' });
+  check('code guessing is throttled', last.status === 429);
+  console.log(`\n${passed} checks passed`);
+} catch (e) {
+  console.error('FAIL', e.message);
+  process.exitCode = 1;
+} finally {
+  server.kill();
+  rmSync(dir, { recursive: true, force: true });
+}

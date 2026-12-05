@@ -1,0 +1,46 @@
+# MCE Votes (React)
+
+Voting platform for district / regional awards. **React + Next.js** (pages and server routes in one project), Bootstrap 5, FR/EN, SQLite.
+
+## Install (Node.js 20.9 or newer)
+```bash
+npm install
+cp .env.example .env.local   # then set ADMIN_KEY and SESSION_SECRET
+npm run dev                  # http://localhost:3000
+```
+Production: `npm run build && npm start`, served over **HTTPS** (required for location).
+
+- `ADMIN_KEY`: at least 8 characters.
+- `SESSION_SECRET`: at least 32 random characters. Changing it invalidates all jury and representative codes.
+- Database: the file `data/votes.db` is created automatically. On a host without a permanent disk (for example Vercel), set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` to a hosted SQLite (Turso) database.
+- Back up the database before and during voting.
+
+## Tests
+```bash
+npm run build && npm test    # API tests on a throwaway database
+```
+
+## Structure
+- `app/`: pages (`/`, `/vote/[id]`, `/access`, `/admin/...`) and server routes (`app/api/`)
+- `components/`: shared React components
+- `lib/`: database, sessions, voting rules, location helper, `lang/fr.json` and `lang/en.json`
+
+## Roles
+- **Voter**: picks a category (plus its code if private), chooses or rates, gives name, phone, group and location, then validates. One vote per phone per category.
+- **Jury / representative**: 6-character code at `/access`. Sees voters of all groups, never what they voted for.
+- **Admin**: `/admin` with `ADMIN_KEY`. Event, categories, criteria, groups, nominees and photos, representatives, jury, codes, results.
+
+## Voting modes
+The event sets a default; each category can override it: one nominee, one or more, or rating.
+Rating criteria belong to the category and must total exactly 100 before it can be voted on.
+
+## Differences from the Laravel version
+- The database starts empty. Laravel data is not imported.
+- SQLite / Turso only (no MySQL or PostgreSQL).
+- Resetting a code now also ends access already granted with the old one.
+- A category with votes can no longer change voting mode.
+- A rating average counts only the voters who rated that nominee.
+- Photos are cropped square, shrunk, and stored in the database.
+
+## Not included
+Phone OTP check, jury scoring grid (70% jury / 30% public). Phone numbers and GPS positions are not verified and can be faked.

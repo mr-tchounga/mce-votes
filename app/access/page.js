@@ -1,0 +1,76 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '@/lib/client';
+import { useI18n } from '@/components/I18n';
+import { Alert, CodeForm, Loading } from '@/components/ui';
+
+export default function Access() {
+  const { t } = useI18n();
+  const [user, setUser] = useState(undefined);
+  const [error, setError] = useState('');
+  const refresh = useCallback(() => api('/api/access').then((d) => setUser(d.user)).catch((e) => { setUser(null); setError(e.message); }), []);
+  useEffect(() => { refresh(); }, [refresh]);
+
+  async function login(code) {
+    setError('');
+    try { await api('/api/access', { code }); await refresh(); } catch (e) { setError(e.message); }
+  }
+  async function logout() { await api('/api/access', undefined, 'DELETE'); setUser(null); }
+
+  if (user === undefined) return <Loading />;
+  if (!user) return <CodeForm title={t('access_t')} subtitle={t('access_s')} uppercase error={error} onSubmit={login} />;
+  return (
+    <>
+      <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div><h1 className="h4 mb-1">{t('voters_t')}</h1><span className="text-secondary">{user.name}</span>{' '}
+          <span className="badge text-bg-secondary">{t(user.role === 'jury' ? 'jury' : 'chief')}</span></div>
+        <button className="btn btn-sm btn-outline-secondary" onClick={logout}>{t('signout')}</button>
+      </div>
+      <p className="text-secondary mt-2">{t('hidden')}</p>
+      <VoterList onExpired={() => { setUser(null); setError('expired'); }} />
+    </>
+  );
+}
+
+function VoterList({ onExpired }) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState({ q: '', group: '', page: 1 });
+  const [draft, setDraft] = useState('');
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let stale = false;
+    api(`/api/access/voters?${new URLSearchParams(query)}`)
+      .then((d) => { if (!stale) { setData(d); setError(''); } })
+      .catch((e) => { if (e.status === 401) onExpired(); else setError(e.message); });
+    return () => { stale = true; };
+  }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!data) return error ? <Alert message={error} /> : <Loading />;
+
+  return (
+    <>
+      <Alert message={error} />
+      <form className="row g-2 mb-3" onSubmit={(e) => { e.preventDefault(); setQuery({ ...query, q: draft, page: 1 }); }}>
+        <div className="col-12 col-md-6"><input className="form-control" placeholder={t('search')} aria-label={t('search')} value={draft} onChange={(e) => setDraft(e.target.value)} /></div>
+        <div className="col-8 col-md-4"><select className="form-select" aria-label={t('groups')} value={query.group} onChange={(e) => setQuery({ ...query, group: e.target.value, page: 1 })}>
+          <option value="">{t('all')}</option>{data.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select></div>
+        <div className="col-4 col-md-2"><button className="btn btn-outline-warning w-100">{t('search')}</button></div>
+      </form>
+      <ul className="list-group mb-3">
+        {data.voters.map((v) => (
+          <li className="list-group-item d-flex justify-content-between align-items-center" key={`${v.phone}-${v.group_id}`}>
+            <div><strong>{v.first_name} {v.last_name}</strong><br /><small className="text-secondary">{v.phone} · {v.group_name}</small></div>
+            <span className="badge text-bg-secondary">{v.cats}/{data.categories} {t('cat')}</span>
+          </li>))}
+        {!data.voters.length && <li className="list-group-item text-secondary">{t('none_voters')}</li>}
+      </ul>
+      {data.pages > 1 && (
+        <div className="d-flex justify-content-center align-items-center gap-3">
+          <button className="btn btn-sm btn-outline-secondary" disabled={data.page <= 1} onClick={() => setQuery({ ...query, page: data.page - 1 })}>{t('previous')}</button>
+          <span>{data.page} / {data.pages}</span>
+          <button className="btn btn-sm btn-outline-secondary" disabled={data.page >= data.pages} onClick={() => setQuery({ ...query, page: data.page + 1 })}>{t('next')}</button>
+        </div>)}
+    </>
+  );
+}

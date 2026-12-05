@@ -1,0 +1,126 @@
+import { route, json, body, Fail } from '@/lib/http';
+import { q, one } from '@/lib/db';
+import { hmac, newCode, requireAdmin } from '@/lib/auth';
+import { MODES, categories, settings } from '@/lib/votes';
+
+export const GET = route(async () => {
+  await requireAdmin();
+  return json({
+    settings: await settings(),
+    categories: await categories(),
+    criteria: await q('SELECT * FROM criteria ORDER BY id'),
+    groups: await q('SELECT * FROM vote_groups ORDER BY name'),
+    nominees: await q(`SELECT n.id, n.name, n.photo_v, n.category_id, c.name AS category FROM nominees n
+      JOIN categories c ON c.id = n.category_id ORDER BY c.ord, n.name`),
+    people: await q(`SELECT p.id, p.name, p.role, p.group_id, g.name AS group_name, p.code_hash IS NOT NULL AS has_code
+      FROM people p LEFT JOIN vote_groups g ON g.id = p.group_id ORDER BY p.name`),
+  });
+});
+
+const name = (v, max = 150) => {
+  const s = String(v ?? '').trim();
+  if (!s || s.length > max) throw new Fail('name_required');
+  return s;
+};
+const modeOrNull = (v) => {
+  if (!v) return null;
+  if (!MODES.includes(v)) throw new Fail('invalid');
+  return v;
+};
+const find = async (table, id) => {
+  const row = await one(`SELECT * FROM ${table} WHERE id = ?`, [Number(id) || 0]);
+  if (!row) throw new Fail('invalid', 404);
+  return row;
+};
+const refuseIfUsed = async (sql, id) => { if (await one(sql, [id])) throw new Fail('in_use', 409); };
+const photo = (v) => {
+  if (typeof v !== 'string' || v.length > 400000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) throw new Fail('bad_photo');
+  return v;
+};
+
+const actions = {
+  async saveEvent(b) {
+    if (!['parish', 'district'].includes(b.level) || !MODES.includes(b.mode)) throw new Fail('invalid');
+    // Changing the default must not change categories that already have votes.
+    if (b.mode !== (await settings()).mode) {
+      if (await one('SELECT 1 FROM ballots x JOIN categories c ON c.id = x.category_id WHERE c.mode IS NULL')) throw new Fail('locked_mode', 409);
+    }
+    await q('UPDATE settings SET title = ?, level = ?, mode = ?, is_open = ?', [name(b.title), b.level, b.mode, b.is_open ? 1 : 0]);
+  },
+  async addCategory(b) {
+    const priv = b.is_private ? 1 : 0;
+    await q('INSERT INTO categories (name, ord, mode, is_private, access_code) VALUES (?, (SELECT COALESCE(MAX(ord), 0) + 1 FROM categories), ?, ?, ?)',
+      [name(b.name), modeOrNull(b.mode), priv, priv ? newCode() : null]);
+  },
+  async categorySettings(b) {
+    const c = await find('categories', b.id);
+    const mode = modeOrNull(b.mode), priv = b.is_private ? 1 : 0, def = (await settings()).mode;
+    if ((mode || def) !== (c.mode || def)) {
+      if (await one('SELECT 1 FROM ballots WHERE category_id = ?', [c.id])) throw new Fail('locked_mode', 409);
+    }
+    await q('UPDATE categories SET mode = ?, is_private = ?, access_code = ? WHERE id = ?',
+      [mode, priv, priv ? c.access_code || newCode() : null, c.id]);
+  },
+  async categoryCode(b) {
+    await q('UPDATE categories SET access_code = ? WHERE id = ? AND is_private = 1', [newCode(), Number(b.id)]);
+  },
+  async addCriterion(b) {
+    const c = await find('categories', b.category_id);
+    const score = Number(b.score);
+    if (!Number.isInteger(score) || score < 1 || score > 100) throw new Fail('invalid');
+    const label = name(b.name, 120);
+    // The condition is part of the insert, so two quick submissions cannot push the total past 100.
+    const added = await q(`INSERT INTO criteria (category_id, name, score) SELECT ?, ?, ?
+      WHERE (SELECT COALESCE(SUM(score), 0) FROM criteria WHERE category_id = ?) + ? <= 100 RETURNING id`, [c.id, label, score, c.id, score]);
+    if (!added.length) throw new Fail('over100');
+  },
+  async addGroup(b) { await q('INSERT INTO vote_groups (name) VALUES (?)', [name(b.name)]); },
+  async addNominee(b) {
+    const c = await find('categories', b.category_id);
+    const image = b.photo ? photo(b.photo) : null;
+    await q('INSERT INTO nominees (name, category_id, photo, photo_v) VALUES (?, ?, ?, ?)', [name(b.name), c.id, image, image ? Date.now() : 0]);
+  },
+  async setPhoto(b) {
+    await find('nominees', b.id);
+    await q('UPDATE nominees SET photo = ?, photo_v = ? WHERE id = ?', [photo(b.photo), Date.now(), Number(b.id)]);
+  },
+  async addPerson(b) {
+    if (!['chief', 'jury'].includes(b.role)) throw new Fail('invalid');
+    const group = b.role === 'chief' ? (await find('vote_groups', b.group_id)).id : null;
+    await q('INSERT INTO people (name, role, group_id) VALUES (?, ?, ?)', [name(b.name), b.role, group]);
+  },
+  /** Generates or resets a code. Returned once; only its hash is stored. */
+  async personCode(b) {
+    const p = await find('people', b.id);
+    for (let i = 0; i < 5; i++) {
+      const code = newCode();
+      try {
+        await q('UPDATE people SET code_hash = ? WHERE id = ?', [hmac(`code:${code}`), p.id]);
+        return { code };
+      } catch (e) { if (!/UNIQUE/i.test(e.message)) throw e; }
+    }
+    throw new Fail('server_error', 500);
+  },
+  async remove(b) {
+    const id = Number(b.id);
+    const rules = {
+      category: ['categories', ['SELECT 1 FROM nominees WHERE category_id = ?', 'SELECT 1 FROM ballots WHERE category_id = ?']],
+      criterion: ['criteria', ['SELECT 1 FROM ballot_items WHERE criterion_id = ?']],
+      group: ['vote_groups', ['SELECT 1 FROM ballots WHERE group_id = ?', 'SELECT 1 FROM people WHERE group_id = ?']],
+      nominee: ['nominees', ['SELECT 1 FROM ballot_items WHERE nominee_id = ?']],
+      person: ['people', []],
+    };
+    if (!Object.hasOwn(rules, b.type)) throw new Fail('invalid');
+    const [table, checks] = rules[b.type];
+    for (const sql of checks) await refuseIfUsed(sql, id);
+    if (b.type === 'category') await q('DELETE FROM criteria WHERE category_id = ?', [id]);
+    await q(`DELETE FROM ${table} WHERE id = ?`, [id]);
+  },
+};
+
+export const POST = route(async (req) => {
+  await requireAdmin();
+  const b = await body(req);
+  if (!Object.hasOwn(actions, b.action)) throw new Fail('invalid');
+  return json({ ok: true, ...(await actions[b.action](b)) });
+});
