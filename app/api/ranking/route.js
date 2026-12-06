@@ -1,0 +1,22 @@
+import { route, json } from '@/lib/http';
+import { isUnlocked } from '@/lib/auth';
+import { MIN_BALLOTS, settings, tally } from '@/lib/votes';
+
+export const dynamic = 'force-dynamic';
+
+// Public ranking, only when the admin publishes it. Sends positions and percentages, never vote counts.
+export const GET = route(async () => {
+  if (!(await settings()).show_ranking) return json({ enabled: false });
+  const list = [];
+  for (const c of await tally()) {
+    const base = { id: c.id, name: c.name, eff_mode: c.eff_mode };
+    if (!(await isUnlocked(c))) list.push({ ...base, locked: true });
+    else if (c.ballots < MIN_BALLOTS) list.push({ ...base, enough: false });
+    else list.push({
+      ...base, enough: true,
+      nominees: c.nominees.map(({ id, name, photo_v, value, share }) =>
+        ({ id, name, photo_v, share, rank: 1 + c.nominees.filter((o) => o.value > value).length })),
+    });
+  }
+  return json({ enabled: true, categories: list });
+});

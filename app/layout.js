@@ -1,6 +1,10 @@
 import 'bootstrap/dist/css/bootstrap.min.css';
+import '@fontsource/young-serif';
+import '@fontsource-variable/figtree';
 import './globals.css';
+import './public.css';
 import Footer from '@/components/Footer';
+import Frame from '@/components/Frame';
 import { I18nProvider } from '@/components/I18n';
 import Navbar from '@/components/Navbar';
 
@@ -13,7 +17,7 @@ export default function RootLayout({ children }) {
       <body>
         <I18nProvider>
           <Navbar />
-          <main className="container py-4">{children}</main>
+          <Frame>{children}</Frame>
           <Footer />
         </I18nProvider>
       </body>

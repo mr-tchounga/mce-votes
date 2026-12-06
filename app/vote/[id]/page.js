@@ -27,6 +27,15 @@ export default function Ballot({ params }) {
 
   const load = useCallback(() => api(`/api/ballot/${id}`).then(setData).catch((e) => setLoadError(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
+  // Arriving from a nominee card (?n=12): tick that nominee, or open their rating card.
+  const loaded = !!data?.nominees;
+  useEffect(() => {
+    if (!loaded) return;
+    const wanted = Number(new URLSearchParams(window.location.search).get('n'));
+    if (!data.nominees.some((n) => n.id === wanted)) return;
+    if (data.category.eff_mode === 'rating') document.getElementById(`nominee-${wanted}`)?.scrollIntoView({ block: 'center' });
+    else setPicked([wanted]);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function ask() {
     setLocating(true); setFailure('');
@@ -64,7 +73,7 @@ export default function Ballot({ params }) {
     try { await api(`/api/ballot/${id}/unlock`, { code }); await load(); } catch (e) { setError(e.message); }
   }
 
-  const back = <Link href="/">{t('back')}</Link>;
+  const back = <Link href="/nominees">{t('back')}</Link>;
   if (!data) return loadError ? <>{back}<div className="mt-3"><Alert message={loadError} /></div></> : <Loading />;
   if (data.locked) return <>{back}<CodeForm title={`🔒 ${data.category.name}`} subtitle={t('unlock_s')} uppercase error={error} onSubmit={unlock} /></>;
 
@@ -85,7 +94,7 @@ export default function Ballot({ params }) {
       <form onSubmit={submit}>
         <div className="row g-3 mb-4">
           {nominees.map((n) => mode === 'rating' ? (
-            <div className="col-12 col-md-6" key={n.id}>
+            <div className="col-12 col-md-6" key={n.id} id={`nominee-${n.id}`}>
               <fieldset className="card h-100"><div className="card-body">
                 <div className="d-flex align-items-center gap-3 mb-2"><Avatar nominee={n} /><strong>{n.name}</strong>
                   <span className="ms-auto badge text-bg-warning">{total(n.id)} / 100</span></div>

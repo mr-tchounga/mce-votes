@@ -45,8 +45,8 @@ const find = async (table, id) => {
   return row;
 };
 const refuseIfUsed = async (sql, id) => { if (await one(sql, [id])) throw new Fail('in_use', 409); };
-const photo = (v) => {
-  if (typeof v !== 'string' || v.length > 400000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) throw new Fail('bad_photo');
+const photo = (v, max = 400000) => {
+  if (typeof v !== 'string' || v.length > max || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) throw new Fail('bad_photo');
   return v;
 };
 
@@ -62,7 +62,16 @@ const actions = {
     if (locate !== (cfg.locate ? 1 : 0)) {
       if (await one('SELECT 1 FROM ballots x JOIN categories c ON c.id = x.category_id WHERE c.locate IS NULL')) throw new Fail('locked_locate', 409);
     }
-    await q('UPDATE settings SET title = ?, level = ?, mode = ?, is_open = ?, locate = ?', [name(b.title), b.level, b.mode, b.is_open ? 1 : 0, locate]);
+    const optional = (v, old, max) => (v === undefined ? old : String(v ?? '').trim().slice(0, max));
+    const ends = b.ends_at === undefined ? cfg.ends_at : b.ends_at ? Number(b.ends_at) : null;
+    if (ends !== null && !Number.isSafeInteger(ends)) throw new Fail('invalid');
+    const ranking = b.show_ranking === undefined ? cfg.show_ranking : b.show_ranking ? 1 : 0;
+    await q('UPDATE settings SET title = ?, level = ?, mode = ?, is_open = ?, locate = ?, tagline = ?, event_info = ?, ends_at = ?, show_ranking = ?',
+      [name(b.title), b.level, b.mode, b.is_open ? 1 : 0, locate, optional(b.tagline, cfg.tagline, 240), optional(b.event_info, cfg.event_info, 160), ends, ranking]);
+  },
+  async setBanner(b) {
+    const image = b.photo ? photo(b.photo, 900000) : null;
+    await q('UPDATE settings SET banner = ?, banner_v = ?', [image, image ? Date.now() : 0]);
   },
   async addCategory(b) {
     const priv = b.is_private ? 1 : 0;

@@ -142,7 +142,21 @@ try {
   await act('personCode', { id: chiefId });
   check('code reset ends the session', (await chief('/api/access/voters')).status === 401);
 
-  await act('saveEvent', { ...d.settings, is_open: false });
+  const publicRanking = () => voter('/api/ranking');
+  check('ranking hidden by default, nothing leaked', (await publicRanking()).enabled === false && !('categories' in (await publicRanking())));
+  await act('saveEvent', { ...d.settings, show_ranking: 1, tagline: 'Hello', ends_at: null });
+  let rank = await publicRanking();
+  check('few ballots: no ranking shown', rank.categories.find((c) => c.id === multi.id).enough === false && !rank.categories.find((c) => c.id === multi.id).nominees);
+  for (let i = 0; i < 4; i++) await client(`10.0.1.${i}`)('/api/vote', ballot(multi, { phone: `65500010${i}`, nominees: [noms(multi)[1]] }));
+  rank = await publicRanking();
+  const m = rank.categories.find((c) => c.id === multi.id);
+  check('ranking shows order and share, not raw counts', m.nominees[0].id === noms(multi)[1] && m.nominees[0].rank === 1 && m.nominees[0].share === 83.3 && !('value' in m.nominees[0]));
+  check('private category ranking stays closed', rank.categories.find((c) => c.id === secret.id).locked === true && !rank.categories.find((c) => c.id === secret.id).nominees);
+  const home = await voter('/api/public');
+  check('welcome data: private nominees withheld, no codes', home.settings.tagline === 'Hello' && !home.nominees.some((n) => n.category_id === secret.id) && !JSON.stringify(home).includes('access_code'));
+  await act('saveEvent', { ...d.settings, ends_at: Date.now() - 1000 });
+  check('voting closes at the closing time', (await voter('/api/vote', ballot(single, { phone: '655000999', nominees: [noms(single)[0]] }))).error === 'closed');
+  await act('saveEvent', { ...d.settings, is_open: false, ends_at: null });
   check('closed voting refused', (await voter('/api/vote', ballot(single, { phone: '655000003', nominees: [noms(single)[0]] }))).error === 'closed');
 
   const guesser = client('10.0.0.9');

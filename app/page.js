@@ -1,41 +1,75 @@
 'use client';
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api } from '@/lib/client';
 import { useI18n } from '@/components/I18n';
-import { Alert, Loading, Steps } from '@/components/ui';
+import { Alert, Avatar, Loading } from '@/components/ui';
+import { Countdown, NomineeCard, Reveal, usePublic } from '@/components/stage';
 
-export default function Categories() {
+export default function Welcome() {
   const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => { api('/api/categories').then(setData).catch((e) => setError(e.message)); }, []);
-  if (!data) return error ? <Alert message={error} /> : <Loading />;
+  const [data, error] = usePublic();
+  if (!data) return <div className="container py-4">{error ? <Alert message={error} /> : <Loading />}</div>;
+  const { settings, categories, nominees, groups } = data;
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const stats = [[categories.length, 'n_categories'], [categories.reduce((a, c) => a + c.n, 0), 'n_nominees'], [groups, settings.level === 'district' ? 'n_district' : 'n_parish']];
 
   return (
     <>
-      <div className="text-center mb-3"><h1 className="display-6 brand">{data.settings.title}</h1><p className="text-secondary">{t('sub')}</p></div>
-      <Steps current={1} />
-      {!data.settings.is_open ? <div className="alert alert-warning text-center">{t('closed')}</div> : <>
-        <h2 className="h5 mb-3">{t('p1')}</h2>
-        <div className="row g-3">
-          {data.categories.map((c) => {
-            const enabled = c.ready || c.locked;
-            const card = (
-              <div className="card-body text-center">
-                <div className="fw-bold mb-1">{c.locked && '🔒 '}{c.name}</div>
-                <span className="badge text-bg-secondary">{t(`mode_${c.eff_mode}`)}</span>
-                <div><small className="text-secondary">{c.ready ? t('nn', { n: c.n }) : t('not_ready')}</small></div>
-              </div>);
-            return (
-              <div className="col-12 col-md-4" key={c.id}>
-                {enabled ? <Link href={`/vote/${c.id}`} className="card card-hover h-100 text-decoration-none">{card}</Link>
-                  : <div className="card h-100 opacity-50">{card}</div>}
-              </div>);
-          })}
-          {!data.categories.length && <p className="text-secondary">{t('nocat')}</p>}
+      <section className="hero-stage" style={settings.banner_v ? { '--banner': `url(/api/banner?v=${settings.banner_v})` } : undefined}>
+        <div className="beam beam-left" aria-hidden="true" /><div className="beam beam-right" aria-hidden="true" />
+        <div className="container hero-body">
+          <h1>{settings.title}</h1>
+          <p className="hero-tagline">{settings.tagline || t('hero_default')}</p>
+          {settings.event_info && <p className="hero-info">{settings.event_info}</p>}
+          {!settings.accepting ? <p className="hero-status">{t('closed')}</p>
+            : settings.ends_at ? <Countdown until={settings.ends_at} /> : <p className="hero-status">{t('voting_is_open')}</p>}
+          <div className="hero-actions">
+            {settings.accepting && <Link href="/nominees" className="btn btn-lg btn-warning">{t('vote_now')}</Link>}
+            <Link href={settings.show_ranking ? '/ranking' : '/nominees'} className="btn btn-lg btn-outline-light">{t(settings.show_ranking ? 'ranking' : 'see_nominees')}</Link>
+          </div>
         </div>
-      </>}
+      </section>
+
+      <div className="container">
+        <dl className="stats">
+          {stats.map(([n, label]) => <div key={label}><dt>{t(label)}</dt><dd>{n}</dd></div>)}
+        </dl>
+
+        <section className="block">
+          <Reveal><h2>{t('categories_title')}</h2></Reveal>
+          <div className="category-grid">
+            {categories.map((c, i) => {
+              const faces = nominees.filter((n) => n.category_id === c.id).slice(0, 4);
+              return (
+                <Reveal key={c.id} delay={(i % 3) * 90}>
+                  <Link className="category-tile" href={c.locked ? `/vote/${c.id}` : `/nominees?c=${c.id}`}>
+                    <h3>{c.locked && '🔒 '}{c.name}</h3>
+                    <span>{t('nn', { n: c.n })}</span>
+                    <span>{t(c.eff_mode === 'single' ? 'pick_one' : c.eff_mode === 'multiple' ? 'pick_many' : 'rate_all')}</span>
+                    <div className="faces">{faces.map((n) => <Avatar key={n.id} nominee={n} size={40} />)}</div>
+                  </Link>
+                </Reveal>);
+            })}
+          </div>
+          {!categories.length && <p className="text-secondary">{t('nocat')}</p>}
+        </section>
+
+        {!!nominees.length && (
+          <section className="block">
+            <Reveal className="block-head"><h2>{t('meet')}</h2><Link href="/nominees">{t('see_all')}</Link></Reveal>
+            <Reveal>
+              <div className="strip">
+                {nominees.slice(0, 12).map((n) => <NomineeCard key={n.id} nominee={n} category={byId.get(n.category_id)} canVote={settings.accepting && byId.get(n.category_id).ready} />)}
+              </div>
+            </Reveal>
+          </section>)}
+
+        <section className="block">
+          <Reveal><h2>{t('how')}</h2></Reveal>
+          <ol className="how">
+            {[1, 2, 3].map((i) => <li key={i}><Reveal delay={(i - 1) * 120}><h3>{t(`how${i}`)}</h3><p>{t(`how${i}d`)}</p></Reveal></li>)}
+          </ol>
+        </section>
+      </div>
     </>
   );
 }

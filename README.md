@@ -44,5 +44,13 @@ Location works the same way: the event default applies to every category, and a 
 - A rating average counts only the voters who rated that nominee.
 - Photos are cropped square, shrunk, and stored in the database.
 
+## Public pages
+- `/` welcome: title, message, date and place, countdown, categories, nominees, how to vote
+- `/nominees`: filter by category, search, vote from a nominee card
+- `/ranking`: podium and list, only when published
+
+Set these under Admin > Event > Welcome page: message, date and place, closing time, banner picture, and **Publish the ranking**.
+The ranking is off by default. It shows positions and percentages (never vote counts), only for categories with at least 5 votes.
+
 ## Not included
 Phone OTP check, jury scoring grid (70% jury / 30% public). Phone numbers and GPS positions are not verified and can be faked.

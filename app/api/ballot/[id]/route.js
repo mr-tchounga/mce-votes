@@ -9,7 +9,7 @@ export const GET = route(async (_req, { params }) => {
   const cfg = await settings();
   // A locked category reveals nothing but its name: no nominees, no criteria.
   if (!(await isUnlocked(c))) return json({ locked: true, category: { id: c.id, name: c.name } });
-  if (!cfg.is_open || !c.ready) throw new Fail('not_ready', 409);
+  if (!cfg.accepting || !c.ready) throw new Fail('not_ready', 409);
   return json({
     settings: cfg,
     category: publicCategory(c),
