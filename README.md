@@ -34,6 +34,7 @@ npm run build && npm test    # API tests on a throwaway database
 ## Voting modes
 The event sets a default; each category can override it: one nominee, one or more, or rating.
 Rating criteria belong to the category and must total exactly 100 before it can be voted on.
+A rating category can require every nominee, or let voters rate only the ones they choose. A nominee they start must still be scored on every criterion.
 Location works the same way: the event default applies to every category, and a category can require it or turn it off. A category that already has votes cannot change mode or location.
 
 ## Differences from the Laravel version

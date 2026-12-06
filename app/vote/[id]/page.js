@@ -9,6 +9,13 @@ import LocationField from '@/components/LocationField';
 import { Alert, Avatar, CodeForm, Loading, Steps } from '@/components/ui';
 
 const emptyDetails = { first_name: '', last_name: '', phone: '', group_id: '' };
+const filledScores = (scores, id, criteria) => criteria.filter((k) => String(scores[id]?.[k.id] ?? '').trim() !== '').length;
+/** Mandatory: every nominee is complete. Optional: at least one, and none left half scored. */
+function ratingComplete(nominees, criteria, scores, rateAll) {
+  if (nominees.some((n) => { const nFilled = filledScores(scores, n.id, criteria); return nFilled > 0 && nFilled < criteria.length; })) return false;
+  const done = nominees.filter((n) => filledScores(scores, n.id, criteria) === criteria.length).length;
+  return rateAll ? done === nominees.length : done > 0;
+}
 
 export default function Ballot({ params }) {
   const { id } = use(params);
@@ -50,7 +57,9 @@ export default function Ballot({ params }) {
   async function submit(event) {
     event.preventDefault();
     setError('');
-    if (data.category.eff_mode !== 'rating' && !picked.length) return setError('bad_selection');
+    if (data.category.eff_mode === 'rating') {
+      if (!ratingComplete(data.nominees, data.criteria, scores, data.category.rate_all)) return setError('bad_scores');
+    } else if (!picked.length) return setError('bad_selection');
     setSending(true);
     const needsLocation = !!data.category.eff_locate;
     const position = needsLocation ? (location || (await ask())) : null; // ask now if the voter has not shared it yet
@@ -89,7 +98,7 @@ export default function Ballot({ params }) {
       <Steps current={2} />
       {back}
       <h2 className="h4 my-2">{category.name} <span className="badge text-bg-secondary fs-6">{t(`mode_${mode}`)}</span></h2>
-      <p className="text-secondary">{t(mode === 'single' ? 'pick_one' : mode === 'multiple' ? 'pick_many' : 'rate_all')}</p>
+      <p className="text-secondary">{t(mode === 'single' ? 'pick_one' : mode === 'multiple' ? 'pick_many' : category.rate_all ? 'rate_all' : 'rate_some')}</p>
 
       <form onSubmit={submit}>
         <div className="row g-3 mb-4">
@@ -101,7 +110,7 @@ export default function Ballot({ params }) {
                 {criteria.map((k) => (
                   <label className="d-flex align-items-center gap-2 mb-1" key={k.id}>
                     <span className="flex-grow-1 small">{k.name} <span className="text-secondary">(/{k.score})</span></span>
-                    <input className="form-control form-control-sm rate-in" type="number" inputMode="numeric" min="0" max={k.score} step="1" required
+                    <input className="form-control form-control-sm rate-in" type="number" inputMode="numeric" min="0" max={k.score} step="1" required={!!category.rate_all}
                       aria-label={`${n.name} – ${k.name}`} value={scores[n.id]?.[k.id] ?? ''}
                       onChange={(e) => setScores({ ...scores, [n.id]: { ...scores[n.id], [k.id]: e.target.value } })} />
                   </label>))}

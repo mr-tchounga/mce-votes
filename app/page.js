@@ -44,7 +44,7 @@ export default function Welcome() {
                   <Link className="category-tile" href={c.locked ? `/vote/${c.id}` : `/nominees?c=${c.id}`}>
                     <h3>{c.locked && '🔒 '}{c.name}</h3>
                     <span>{t('nn', { n: c.n })}</span>
-                    <span>{t(c.eff_mode === 'single' ? 'pick_one' : c.eff_mode === 'multiple' ? 'pick_many' : 'rate_all')}</span>
+                    <span>{t(c.eff_mode === 'single' ? 'pick_one' : c.eff_mode === 'multiple' ? 'pick_many' : c.rate_all ? 'rate_all' : 'rate_some')}</span>
                     <div className="faces">{faces.map((n) => <Avatar key={n.id} nominee={n} size={40} />)}</div>
                   </Link>
                 </Reveal>);

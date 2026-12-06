@@ -83,7 +83,12 @@ try {
   const full = { [r1]: { [k1.id]: '7', [k2.id]: '93' }, [r2]: { [k1.id]: '0', [k2.id]: '50' } };
   check('rating needs every nominee', (await voter('/api/vote', ballot(rating, { scores: { [r1]: full[r1] } }))).error === 'bad_scores');
   check('8 on a criterion of 7 refused', (await voter('/api/vote', ballot(rating, { scores: { ...full, [r1]: { [k1.id]: 8, [k2.id]: 1 } } }))).error === 'bad_scores');
+  check('rating requires every nominee by default', (await admin('/api/admin')).categories.find((c) => c.id === rating.id).rate_all === 1);
+  check('rating can make nominees optional', (await act('categorySettings', { id: rating.id, mode: 'rating', locate: '', rate_all: 0 })).status === 200);
+  check('optional rating refuses a half-scored nominee', (await voter('/api/vote', ballot(rating, { phone: '655111001', scores: { [r1]: { [k1.id]: 7 } } }))).error === 'bad_scores');
+  check('optional rating accepts one complete nominee', (await voter('/api/vote', ballot(rating, { phone: '655111001', scores: { [r1]: full[r1] } }))).status === 200);
   check('rating saved', (await voter('/api/vote', ballot(rating, { scores: full }))).status === 200);
+  check('rate-all can change after votes', (await act('categorySettings', { id: rating.id, mode: 'rating', locate: '', rate_all: 1 })).status === 200);
 
   check('locked category shows no nominees', (await voter(`/api/ballot/${secret.id}`)).locked === true);
   check('locked category refuses a vote', (await voter('/api/vote', ballot(secret, { nominees: [noms(secret)[0]] }))).status === 403);
@@ -102,7 +107,7 @@ try {
   check('single results count votes', String(values(single)) === '1,0');
   check('multiple results count selections', String(values(multi)) === '2,1');
   check('rating results are averages /100', String(values(rating)) === '100,50');
-  check('totals', res.votes === 4 && res.voters === 2);
+  check('totals', res.votes === 5 && res.voters === 3);
 
   check('mode locked once voted', (await act('categorySettings', { id: multi.id, mode: 'single', locate: '0' })).error === 'locked_mode');
   check('location locked once voted', (await act('categorySettings', { id: multi.id, mode: 'multiple', locate: '1' })).error === 'locked_locate');

@@ -39,6 +39,13 @@ const locateFlag = (v) => {
   if (n == null) throw new Fail('invalid');
   return n;
 };
+/** 1: every nominee must be rated. 0: nominees may be skipped. Omitted keeps `fallback`. */
+const rateAllFlag = (v, fallback) => {
+  if (v === undefined) return fallback;
+  if (v === true || v === 1 || v === '1') return 1;
+  if (v === false || v === 0 || v === '0') return 0;
+  throw new Fail('invalid');
+};
 const find = async (table, id) => {
   const row = await one(`SELECT * FROM ${table} WHERE id = ?`, [Number(id) || 0]);
   if (!row) throw new Fail('invalid', 404);
@@ -75,12 +82,13 @@ const actions = {
   },
   async addCategory(b) {
     const priv = b.is_private ? 1 : 0;
-    await q('INSERT INTO categories (name, ord, mode, locate, is_private, access_code) VALUES (?, (SELECT COALESCE(MAX(ord), 0) + 1 FROM categories), ?, ?, ?, ?)',
-      [name(b.name), modeOrNull(b.mode), locateOrNull(b.locate), priv, priv ? newCode() : null]);
+    await q('INSERT INTO categories (name, ord, mode, locate, rate_all, is_private, access_code) VALUES (?, (SELECT COALESCE(MAX(ord), 0) + 1 FROM categories), ?, ?, ?, ?, ?)',
+      [name(b.name), modeOrNull(b.mode), locateOrNull(b.locate), rateAllFlag(b.rate_all, 1), priv, priv ? newCode() : null]);
   },
   async categorySettings(b) {
     const c = await find('categories', b.id);
     const mode = modeOrNull(b.mode), locate = locateOrNull(b.locate), priv = b.is_private ? 1 : 0;
+    const rateAll = rateAllFlag(b.rate_all, c.rate_all ? 1 : 0);
     const cfg = await settings();
     const voted = () => one('SELECT 1 FROM ballots WHERE category_id = ?', [c.id]);
     if ((mode || cfg.mode) !== (c.mode || cfg.mode)) {
@@ -90,8 +98,8 @@ const actions = {
     if ((locate == null ? (cfg.locate ? 1 : 0) : locate) !== was) {
       if (await voted()) throw new Fail('locked_locate', 409);
     }
-    await q('UPDATE categories SET mode = ?, locate = ?, is_private = ?, access_code = ? WHERE id = ?',
-      [mode, locate, priv, priv ? c.access_code || newCode() : null, c.id]);
+    await q('UPDATE categories SET mode = ?, locate = ?, rate_all = ?, is_private = ?, access_code = ? WHERE id = ?',
+      [mode, locate, rateAll, priv, priv ? c.access_code || newCode() : null, c.id]);
   },
   async categoryCode(b) {
     await q('UPDATE categories SET access_code = ? WHERE id = ? AND is_private = 1', [newCode(), Number(b.id)]);
