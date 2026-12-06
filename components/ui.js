@@ -14,9 +14,9 @@ export function Steps({ current }) {
   return <div className="steps mb-4">{['s1', 's2', 's3'].map((k, i) => <span key={k} className={current > i ? 'on' : ''}>{i + 1}. {t(k)}</span>)}</div>;
 }
 
-export function Alert({ kind = 'danger', message }) {
+export function Alert({ kind = 'danger', message, params }) {
   const { t } = useI18n();
-  return message ? <div className={`alert alert-${kind}`} role="alert">{t(message)}</div> : null;
+  return message ? <div className={`alert alert-${kind}`} role="alert">{t(message, params)}</div> : null;
 }
 
 export function Loading() {
