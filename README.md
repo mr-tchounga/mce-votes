@@ -50,7 +50,7 @@ Location works the same way: the event default applies to every category, and a 
 - `/ranking`: podium and list, only when published
 
 Set these under Admin > Event > Welcome page: message, date and place, closing time, banner picture, and **Publish the ranking**.
-The ranking is off by default. It shows positions and percentages (never vote counts), only for categories with at least 5 votes.
+The ranking is off by default. It shows positions and percentages (never vote counts) from the first vote in a category.
 
 ## Not included
 Phone OTP check, jury scoring grid (70% jury / 30% public). Phone numbers and GPS positions are not verified and can be faked.

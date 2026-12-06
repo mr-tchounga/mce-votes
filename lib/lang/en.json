@@ -153,7 +153,7 @@
  "no_match": "No nominee matches.",
  "private_open": "Enter the code to see the nominees",
  "ranking_off": "The ranking is not published yet.",
- "ranking_few": "Not enough votes yet to show a ranking.",
+ "ranking_few": "No votes yet in this category.",
  "ranking_live": "Updated automatically while you watch.",
  "private_ranking": "Enter this category’s code to see its ranking.",
  "welcome_page": "Welcome page",
@@ -165,5 +165,5 @@
  "banner": "Banner picture",
  "remove_banner": "Remove",
  "show_ranking": "Publish the ranking to everyone",
- "show_ranking_help": "Shows positions and percentages once a category has at least 5 votes."
+ "show_ranking_help": "Shows positions and percentages from the first vote. Vote counts stay hidden."
 }

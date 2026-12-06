@@ -146,7 +146,8 @@ try {
   check('ranking hidden by default, nothing leaked', (await publicRanking()).enabled === false && !('categories' in (await publicRanking())));
   await act('saveEvent', { ...d.settings, show_ranking: 1, tagline: 'Hello', ends_at: null });
   let rank = await publicRanking();
-  check('few ballots: no ranking shown', rank.categories.find((c) => c.id === multi.id).enough === false && !rank.categories.find((c) => c.id === multi.id).nominees);
+  const one = rank.categories.find((c) => c.id === single.id);
+  check('one ballot shows the ranking, not the raw count', one.enough === true && one.nominees[0].id === noms(single)[0] && one.nominees[0].rank === 1 && one.nominees[0].share === 100 && !('value' in one.nominees[0]));
   for (let i = 0; i < 4; i++) await client(`10.0.1.${i}`)('/api/vote', ballot(multi, { phone: `65500010${i}`, nominees: [noms(multi)[1]] }));
   rank = await publicRanking();
   const m = rank.categories.find((c) => c.id === multi.id);

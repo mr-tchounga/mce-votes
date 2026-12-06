@@ -153,7 +153,7 @@
  "no_match": "Aucun nominé trouvé.",
  "private_open": "Saisissez le code pour voir les nominés",
  "ranking_off": "Le classement n’est pas encore publié.",
- "ranking_few": "Pas encore assez de votes pour afficher un classement.",
+ "ranking_few": "Aucun vote pour l’instant dans cette catégorie.",
  "ranking_live": "Mis à jour automatiquement.",
  "private_ranking": "Saisissez le code de cette catégorie pour voir son classement.",
  "welcome_page": "Page d’accueil",
@@ -165,5 +165,5 @@
  "banner": "Image de bannière",
  "remove_banner": "Retirer",
  "show_ranking": "Publier le classement pour tous",
- "show_ranking_help": "Affiche les positions et pourcentages dès qu’une catégorie compte au moins 5 votes."
+ "show_ranking_help": "Affiche les positions et pourcentages dès le premier vote. Le nombre de votes reste caché."
 }
