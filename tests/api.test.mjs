@@ -109,6 +109,20 @@ try {
   check('rating results are averages /100', String(values(rating)) === '100,50');
   check('totals', res.votes === 5 && res.voters === 3);
 
+  check('a category can be renamed after votes', (await act('categorySettings', { id: single.id, name: 'Single renamed', mode: '', locate: '' })).ok === true
+    && (await admin('/api/admin')).categories.find((c) => c.id === single.id).name === 'Single renamed');
+  await act('categorySettings', { id: single.id, name: 'Single', mode: '', locate: '' });
+  check('a criterion can be renamed without passing 100', (await act('setCriterion', { id: k1.id, name: 'Ponctualité', score: 7 })).ok === true);
+  check('criterion points cannot drop below a vote already cast', (await act('setCriterion', { id: k1.id, name: 'Ponctualité', score: 6 })).error === 'score_low');
+  check('criterion points still cannot exceed 100', (await act('setCriterion', { id: k2.id, name: 'Rest', score: 94 })).error === 'over100');
+  await act('setCriterion', { id: k1.id, name: 'Seven', score: 7 });
+  const renamed = noms(single)[0];
+  check('a nominee can be renamed', (await act('setNomineeName', { id: renamed, name: 'Single Renamed' })).ok === true
+    && (await admin('/api/admin')).nominees.find((n) => n.id === renamed).name === 'Single Renamed');
+  await act('setNomineeName', { id: renamed, name: 'Single X' });
+  check('a group can be renamed', (await act('setGroup', { id: g2.id, name: 'Paroisse B2' })).ok === true
+    && (await admin('/api/admin')).groups.find((g) => g.id === g2.id).name === 'Paroisse B2');
+  await act('setGroup', { id: g2.id, name: 'Paroisse B' });
   check('mode locked once voted', (await act('categorySettings', { id: multi.id, mode: 'single', locate: '0' })).error === 'locked_mode');
   check('location locked once voted', (await act('categorySettings', { id: multi.id, mode: 'multiple', locate: '1' })).error === 'locked_locate');
   check('event mode locked when a default category has votes', (await act('saveEvent', { ...d.settings, mode: 'rating' })).error === 'locked_mode');
@@ -128,6 +142,10 @@ try {
   check('an unused parish can be deleted', (await act('remove', { type: 'group', id: g3.id })).ok === true);
 
   await act('addPerson', { role: 'chief', name: 'Chief', group_id: g1.id });
+  const chiefRow = (await admin('/api/admin')).people.find((p) => p.role === 'chief');
+  check('a representative can be renamed and moved', (await act('setPerson', { id: chiefRow.id, name: 'Chief B', group_id: g2.id })).ok === true
+    && (await admin('/api/admin')).people.find((p) => p.id === chiefRow.id).group_id === g2.id);
+  await act('setPerson', { id: chiefRow.id, name: 'Chief', group_id: g1.id });
   await act('addPerson', { role: 'jury', name: 'Judge' });
   d = await admin('/api/admin');
   const chiefId = d.people.find((p) => p.role === 'chief').id;

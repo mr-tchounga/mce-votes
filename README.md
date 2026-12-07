@@ -29,7 +29,7 @@ npm run build && npm test    # API tests on a throwaway database
 - **Voter**: picks a category (plus its code if private), chooses or rates, gives name, phone and group, then validates. Location is asked only when that category requires it. One vote per phone per category. Each nominee belongs to a parish or a district, whichever level the event uses, and that name is shown with the nominee.
 - **Jury**: 6-character code at `/access`. Sees voters of all groups and what they chose.
 - **Representative**: 6-character code at `/access`. Sees voters of all groups, never what they voted for.
-- **Admin**: `/admin` with `ADMIN_KEY`. Event, categories, criteria, groups, nominees and photos, representatives, jury, codes, results.
+- **Admin**: `/admin` with `ADMIN_KEY`. Event, categories, criteria, groups, nominees and photos, representatives, jury, codes, results. Each of those screens is read-only until Edit; Save and Cancel then apply or drop the changes. A group name can be corrected too. Criterion points can change while the total stays within 100 and no vote already exceeds the new maximum.
 
 ## Voting modes
 The event sets a default; each category can override it: one nominee, one or more, or rating.

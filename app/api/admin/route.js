@@ -99,8 +99,8 @@ const actions = {
     if ((locate == null ? (cfg.locate ? 1 : 0) : locate) !== was) {
       if (await voted()) throw new Fail('locked_locate', 409);
     }
-    await q('UPDATE categories SET mode = ?, locate = ?, rate_all = ?, is_private = ?, access_code = ? WHERE id = ?',
-      [mode, locate, rateAll, priv, priv ? c.access_code || newCode() : null, c.id]);
+    await q('UPDATE categories SET name = ?, mode = ?, locate = ?, rate_all = ?, is_private = ?, access_code = ? WHERE id = ?',
+      [b.name === undefined ? c.name : name(b.name), mode, locate, rateAll, priv, priv ? c.access_code || newCode() : null, c.id]);
   },
   async categoryCode(b) {
     await q('UPDATE categories SET access_code = ? WHERE id = ? AND is_private = 1', [newCode(), Number(b.id)]);
@@ -115,12 +115,31 @@ const actions = {
       WHERE (SELECT COALESCE(SUM(score), 0) FROM criteria WHERE category_id = ?) + ? <= 100 RETURNING id`, [c.id, label, score, c.id, score]);
     if (!added.length) throw new Fail('over100');
   },
+  async setCriterion(b) {
+    const k = await find('criteria', b.id);
+    const score = Number(b.score);
+    if (!Number.isInteger(score) || score < 1 || score > 100) throw new Fail('invalid');
+    if (await one('SELECT 1 FROM ballot_items WHERE criterion_id = ? AND score > ?', [k.id, score])) throw new Fail('score_low', 409);
+    const label = name(b.name, 120);
+    const updated = await q(`UPDATE criteria SET name = ?, score = ? WHERE id = ?
+      AND (SELECT COALESCE(SUM(score), 0) FROM criteria WHERE category_id = ? AND id != ?) + ? <= 100 RETURNING id`,
+      [label, score, k.id, k.category_id, k.id, score]);
+    if (!updated.length) throw new Fail('over100');
+  },
   async addGroup(b) { await q('INSERT INTO vote_groups (name) VALUES (?)', [name(b.name)]); },
+  async setGroup(b) {
+    const g = await find('vote_groups', b.id);
+    await q('UPDATE vote_groups SET name = ? WHERE id = ?', [name(b.name), g.id]);
+  },
   async addNominee(b) {
     const c = await find('categories', b.category_id);
     const group = await find('vote_groups', b.group_id);
     const image = b.photo ? photo(b.photo) : null;
     await q('INSERT INTO nominees (name, category_id, group_id, photo, photo_v) VALUES (?, ?, ?, ?, ?)', [name(b.name), c.id, group.id, image, image ? Date.now() : 0]);
+  },
+  async setNomineeName(b) {
+    const n = await find('nominees', b.id);
+    await q('UPDATE nominees SET name = ? WHERE id = ?', [name(b.name), n.id]);
   },
   async setNomineeGroup(b) {
     const n = await find('nominees', b.id);
@@ -135,6 +154,11 @@ const actions = {
     if (!['chief', 'jury'].includes(b.role)) throw new Fail('invalid');
     const group = b.role === 'chief' ? (await find('vote_groups', b.group_id)).id : null;
     await q('INSERT INTO people (name, role, group_id) VALUES (?, ?, ?)', [name(b.name), b.role, group]);
+  },
+  async setPerson(b) {
+    const p = await find('people', b.id);
+    const group = p.role === 'chief' ? (await find('vote_groups', b.group_id)).id : null;
+    await q('UPDATE people SET name = ?, group_id = ? WHERE id = ?', [name(b.name), group, p.id]);
   },
   /** Generates or resets a code. Returned once; only its hash is stored. */
   async personCode(b) {
