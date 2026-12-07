@@ -75,8 +75,18 @@ try {
   check('same number (+237 form) refused', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[1]], phone: '+237 699 000 001' }))).error === 'dup');
   const jeanVote = (await admin('/api/admin/results?q=699000001')).latest.find((b) => b.category === 'Single');
   check('admin can delete a vote so the number can vote again', jeanVote && (await act('removeBallot', { id: jeanVote.id })).ok === true
-    && !(await admin('/api/admin/results?q=699000001')).latest.some((b) => b.category === 'Single')
+    && !(await admin('/api/admin/results?q=699000001')).latest.some((b) => b.category === 'Single'));
+  const removed = (await admin('/api/admin/results?q=699000001')).deleted.find((b) => b.category === 'Single');
+  check('a deleted vote can be restored before that number votes again', removed && removed.taken === false
+    && (await act('restoreBallot', { id: removed.id })).ok === true
+    && (await admin('/api/admin/results?q=699000001')).latest.some((b) => b.category === 'Single')
+    && !(await admin('/api/admin/results?q=699000001')).deleted.some((b) => b.category === 'Single'));
+  const restored = (await admin('/api/admin/results?q=699000001')).latest.find((b) => b.category === 'Single');
+  check('deleting the restored vote lets the number vote again', (await act('removeBallot', { id: restored.id })).ok === true
     && (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]] }))).status === 200);
+  const blocked = (await admin('/api/admin/results?q=699000001')).deleted.find((b) => b.category === 'Single');
+  check('restore is refused once that number has voted again', blocked?.taken === true
+    && (await act('restoreBallot', { id: blocked.id })).error === 'voted_again');
   check('category can turn location off', (await act('categorySettings', { id: multi.id, mode: 'multiple', locate: '0' })).status === 200);
   const located = await admin('/api/admin');
   check('that category no longer requires location', located.categories.find((c) => c.id === multi.id).eff_locate === 0);
@@ -112,6 +122,7 @@ try {
   check('multiple results count selections', String(values(multi)) === '2,1');
   check('rating results are averages /100', String(values(rating)) === '100,50');
   check('totals', res.votes === 5 && res.voters === 3);
+  check('each vote has the time it was cast', res.latest.every((b) => b.created_at > 0));
 
   check('a category can be renamed after votes', (await act('categorySettings', { id: single.id, name: 'Single renamed', mode: '', locate: '' })).ok === true
     && (await admin('/api/admin')).categories.find((c) => c.id === single.id).name === 'Single renamed');

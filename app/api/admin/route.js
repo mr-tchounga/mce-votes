@@ -1,5 +1,5 @@
 import { route, json, body, Fail } from '@/lib/http';
-import { q, one } from '@/lib/db';
+import { getDb, q, one } from '@/lib/db';
 import { hmac, newCode, requireAdmin } from '@/lib/auth';
 import { MODES, categories, settings } from '@/lib/votes';
 
@@ -172,11 +172,40 @@ const actions = {
     }
     throw new Fail('server_error', 500);
   },
-  /** Removes one ballot so its phone can vote again in that category. Items go first; foreign keys are not relied on. */
+  /** Removes one ballot so its phone can vote again. The ballot is kept so it can be restored until then. */
   async removeBallot(b) {
     const row = await find('ballots', b.id);
-    await q('DELETE FROM ballot_items WHERE ballot_id = ?', [row.id]);
-    await q('DELETE FROM ballots WHERE id = ?', [row.id]);
+    const items = await q('SELECT nominee_id, criterion_id, score FROM ballot_items WHERE ballot_id = ?', [row.id]);
+    await (await getDb()).batch([
+      { sql: `INSERT INTO deleted_ballots (phone, first_name, last_name, category_id, group_id, lat, lng, accuracy, created_at, deleted_at, items)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        args: [row.phone, row.first_name, row.last_name, row.category_id, row.group_id, row.lat, row.lng, row.accuracy, row.created_at, Date.now(), JSON.stringify(items)] },
+      { sql: 'DELETE FROM ballot_items WHERE ballot_id = ?', args: [row.id] },
+      { sql: 'DELETE FROM ballots WHERE id = ?', args: [row.id] },
+    ], 'write');
+  },
+  /** Puts a deleted ballot back, unless that number has already voted again in the category. */
+  async restoreBallot(b) {
+    const row = await find('deleted_ballots', b.id);
+    if (await one('SELECT 1 FROM ballots WHERE phone = ? AND category_id = ?', [row.phone, row.category_id])) throw new Fail('voted_again', 409);
+    let items;
+    try { items = JSON.parse(row.items); } catch { throw new Fail('invalid'); }
+    if (!Array.isArray(items)) throw new Fail('invalid');
+    try {
+      await (await getDb()).batch([
+        { sql: `INSERT INTO ballots (phone, first_name, last_name, category_id, group_id, lat, lng, accuracy, created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
+          args: [row.phone, row.first_name, row.last_name, row.category_id, row.group_id, row.lat, row.lng, row.accuracy, row.created_at] },
+        ...items.map((item) => ({
+          sql: 'INSERT INTO ballot_items (ballot_id, nominee_id, criterion_id, score) VALUES ((SELECT id FROM ballots WHERE phone = ? AND category_id = ?), ?, ?, ?)',
+          args: [row.phone, row.category_id, item.nominee_id, item.criterion_id, item.score],
+        })),
+        { sql: 'DELETE FROM deleted_ballots WHERE id = ?', args: [row.id] },
+      ], 'write');
+    } catch (e) {
+      if (/UNIQUE/i.test(e.message)) throw new Fail('voted_again', 409);
+      if (/FOREIGN KEY/i.test(e.message)) throw new Fail('invalid');
+      throw e;
+    }
   },
   async remove(b) {
     const id = Number(b.id);
