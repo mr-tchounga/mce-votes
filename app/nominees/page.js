@@ -16,7 +16,8 @@ export default function Nominees() {
   const q = search.trim().toLowerCase();
   const match = (n) => n.name.toLowerCase().includes(q) || (n.group_name || '').toLowerCase().includes(q);
   const shown = categories.filter((c) => !filter || c.id === filter);
-  const found = shown.some((c) => c.locked || nominees.some((n) => n.category_id === c.id && match(n)));
+  const listed = (c) => nominees.filter((n) => n.category_id === c.id);
+  const found = shown.some((c) => (c.locked && !listed(c).length) || listed(c).some(match));
   const pick = (id) => { setFilter(id); window.history.replaceState(null, '', id ? `/nominees?c=${id}` : '/nominees'); };
 
   return (
@@ -30,12 +31,14 @@ export default function Nominees() {
       </div>
       <div key={filter} className="swap">
         {shown.map((c) => {
-          const list = nominees.filter((n) => n.category_id === c.id && match(n));
-          if (!c.locked && !list.length) return null;
+          const hidden = c.locked && !listed(c).length;
+          const list = listed(c).filter(match);
+          if (!hidden && !list.length) return null;
           return (
             <section className="mb-5" key={c.id}>
-              <h2 className="section-title">{c.name}</h2>
-              {c.locked ? <Link className="btn btn-outline-warning" href={`/vote/${c.id}`}>🔒 {t('private_open')}</Link> : <>
+              <h2 className="section-title">{c.locked && '🔒 '}{c.name}</h2>
+              {hidden ? <Link className="btn btn-outline-warning" href={`/vote/${c.id}`}>🔒 {t('private_open')}</Link> : <>
+                {c.locked && <p className="text-secondary">{t('private_vote')}</p>}
                 {!c.ready && <p className="text-secondary">{t('not_ready')}</p>}
                 <div className="nominee-grid">{list.map((n) => <NomineeCard key={n.id} nominee={n} category={c} canVote={settings.accepting && c.ready} />)}</div>
               </>}

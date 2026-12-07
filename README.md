@@ -48,7 +48,7 @@ Location works the same way: the event default applies to every category, and a 
 ## Public pages
 - `/` welcome: title, message, date and place, countdown, categories, nominees, how to vote
 - `/nominees`: filter by category, search, vote from a nominee card
-- `/ranking`: podium and list, only when published. A private category keeps that ranking private unless its own setting makes the ranking public. Nominees still require the code.
+- `/ranking`: podium and list, only when published. A private category keeps its ranking private, and hides its nominees, unless that category publishes them. Voting still requires the code.
 
 Set these under Admin > Event > Welcome page: message, date and place, closing time, banner picture, and **Publish the ranking**.
 The ranking is off by default. It shows positions and percentages (never vote counts) from the first vote in a category.

@@ -41,7 +41,7 @@ export default function Welcome() {
               const faces = nominees.filter((n) => n.category_id === c.id).slice(0, 4);
               return (
                 <Reveal key={c.id} delay={(i % 3) * 90}>
-                  <Link className="category-tile" href={c.locked ? `/vote/${c.id}` : `/nominees?c=${c.id}`}>
+                  <Link className="category-tile" href={c.locked && !faces.length ? `/vote/${c.id}` : `/nominees?c=${c.id}`}>
                     <h3>{c.locked && '🔒 '}{c.name}</h3>
                     <span>{t('nn', { n: c.n })}</span>
                     <span>{t(c.eff_mode === 'single' ? 'pick_one' : c.eff_mode === 'multiple' ? 'pick_many' : c.rate_all ? 'rate_all' : 'rate_some')}</span>

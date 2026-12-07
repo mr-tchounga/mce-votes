@@ -210,6 +210,14 @@ try {
   check('a public ranking does not reveal the nominees list', !(await client('10.0.0.7')('/api/public')).nominees.some((n) => n.category_id === secret.id));
   check('private ranking can be closed again', (await act('categorySettings', { id: secret.id, mode: 'single', is_private: true, rank_public: 0 })).status === 200
     && (await client('10.0.0.7')('/api/ranking')).categories.find((c) => c.id === secret.id).locked === true);
+  check('public nominees can be opened for a private category', (await act('categorySettings', { id: secret.id, mode: 'single', is_private: true, noms_public: 1 })).status === 200);
+  const listed = await client('10.0.0.7')('/api/public');
+  check('those nominees are visible without the code', listed.categories.find((c) => c.id === secret.id).locked === true
+    && listed.nominees.some((n) => n.name === 'Secret X' && n.category_id === secret.id) && !JSON.stringify(listed).includes(secretNow.access_code));
+  check('seeing nominees does not open voting', (await client('10.0.0.7')(`/api/ballot/${secret.id}`)).locked === true
+    && (await client('10.0.0.7')('/api/vote', ballot(secret, { phone: '655000222', nominees: [noms(secret)[1]] }))).status === 403);
+  check('private nominees can be hidden again', (await act('categorySettings', { id: secret.id, mode: 'single', is_private: true, noms_public: 0 })).status === 200
+    && !(await client('10.0.0.7')('/api/public')).nominees.some((n) => n.category_id === secret.id));
   const home = await voter('/api/public');
   check('welcome data: private nominees withheld, no codes', home.settings.tagline === 'Hello' && !home.nominees.some((n) => n.category_id === secret.id) && !JSON.stringify(home).includes('access_code'));
   check('public nominees show their parish or district', home.nominees.length > 0 && home.nominees.every((n) => n.group_name === 'Paroisse A'));

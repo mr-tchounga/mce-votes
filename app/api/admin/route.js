@@ -40,8 +40,8 @@ const locateFlag = (v) => {
   if (n == null) throw new Fail('invalid');
   return n;
 };
-/** A private category can publish its ranking. Omitted keeps `fallback`. A public category never does. */
-const rankPublicFlag = (priv, v, fallback = 0) => {
+/** A private category can publish its ranking or its nominees. Omitted keeps `fallback`. A public category never does. */
+const visibleFlag = (priv, v, fallback = 0) => {
   if (!priv) return 0;
   if (v === undefined) return fallback ? 1 : 0;
   if (v === false || v === 0 || v === '0') return 0;
@@ -91,8 +91,8 @@ const actions = {
   },
   async addCategory(b) {
     const priv = b.is_private ? 1 : 0;
-    await q('INSERT INTO categories (name, ord, mode, locate, rate_all, is_private, rank_public, access_code) VALUES (?, (SELECT COALESCE(MAX(ord), 0) + 1 FROM categories), ?, ?, ?, ?, ?, ?)',
-      [name(b.name), modeOrNull(b.mode), locateOrNull(b.locate), rateAllFlag(b.rate_all, 1), priv, rankPublicFlag(priv, b.rank_public), priv ? newCode() : null]);
+    await q('INSERT INTO categories (name, ord, mode, locate, rate_all, is_private, rank_public, noms_public, access_code) VALUES (?, (SELECT COALESCE(MAX(ord), 0) + 1 FROM categories), ?, ?, ?, ?, ?, ?, ?)',
+      [name(b.name), modeOrNull(b.mode), locateOrNull(b.locate), rateAllFlag(b.rate_all, 1), priv, visibleFlag(priv, b.rank_public), visibleFlag(priv, b.noms_public), priv ? newCode() : null]);
   },
   async categorySettings(b) {
     const c = await find('categories', b.id);
@@ -107,8 +107,8 @@ const actions = {
     if ((locate == null ? (cfg.locate ? 1 : 0) : locate) !== was) {
       if (await voted()) throw new Fail('locked_locate', 409);
     }
-    await q('UPDATE categories SET name = ?, mode = ?, locate = ?, rate_all = ?, is_private = ?, rank_public = ?, access_code = ? WHERE id = ?',
-      [b.name === undefined ? c.name : name(b.name), mode, locate, rateAll, priv, rankPublicFlag(priv, b.rank_public, c.rank_public), priv ? c.access_code || newCode() : null, c.id]);
+    await q('UPDATE categories SET name = ?, mode = ?, locate = ?, rate_all = ?, is_private = ?, rank_public = ?, noms_public = ?, access_code = ? WHERE id = ?',
+      [b.name === undefined ? c.name : name(b.name), mode, locate, rateAll, priv, visibleFlag(priv, b.rank_public, c.rank_public), visibleFlag(priv, b.noms_public, c.noms_public), priv ? c.access_code || newCode() : null, c.id]);
   },
   async categoryCode(b) {
     await q('UPDATE categories SET access_code = ? WHERE id = ? AND is_private = 1', [newCode(), Number(b.id)]);

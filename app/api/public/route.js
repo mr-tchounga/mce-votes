@@ -11,7 +11,8 @@ export const GET = route(async () => {
   for (const c of await categories()) {
     const locked = !(await isUnlocked(c));
     list.push({ ...publicCategory(c), locked });
-    if (!locked) open.push(c.id);
+    // A private category can show its nominees without letting anyone vote.
+    if (!locked || c.noms_public) open.push(c.id);
   }
   const nominees = await q(`SELECT n.id, n.name, n.photo_v, n.category_id, g.name AS group_name
     FROM nominees n LEFT JOIN vote_groups g ON g.id = n.group_id ORDER BY n.name`);
