@@ -82,6 +82,8 @@
  "nominee_place": ":g du nominé",
  "years": "Ancienneté",
  "years_n": ":n an(s)",
+ "service_year_one": ":n an",
+ "service_year_many": ":n ans",
  "roles": "Responsabilité exercée",
  "roles_ph": "Une responsabilité par ligne",
  "about": "Autres informations",

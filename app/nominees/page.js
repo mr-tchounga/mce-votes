@@ -40,7 +40,7 @@ export default function Nominees() {
               {hidden ? <Link className="btn btn-outline-warning" href={`/vote/${c.id}`}>🔒 {t('private_open')}</Link> : <>
                 {c.locked && <p className="text-secondary">{t('private_vote')}</p>}
                 {!c.ready && <p className="text-secondary">{t('not_ready')}</p>}
-                <div className="nominee-grid">{list.map((n) => <NomineeCard key={n.id} nominee={n} category={c} details canVote={settings.accepting && c.ready} />)}</div>
+                <div className="nominee-grid">{list.map((n) => <NomineeCard key={n.id} nominee={n} category={c} inCategory canVote={settings.accepting && c.ready} />)}</div>
               </>}
             </section>);
         })}

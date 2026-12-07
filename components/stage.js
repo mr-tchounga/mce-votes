@@ -46,13 +46,14 @@ export function Countdown({ until }) {
 /** Responsibilities are stored one per line, and a leading hyphen is only the bullet. */
 export const roleList = (text) => String(text || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
-export function NomineeFacts({ nominee, collapsible = false }) {
+export function NomineeFacts({ nominee, collapsible = false, showYears = true }) {
   const { t } = useI18n();
+  const years = showYears ? nominee.years : null;
   const roles = roleList(nominee.roles);
-  if (nominee.years == null && !roles.length && !nominee.about) return null;
+  if (years == null && !roles.length && !nominee.about) return null;
   const facts = (
     <div className="facts">
-      {nominee.years != null && <p><span className="label">{t('years')}</span> {t('years_n', { n: nominee.years })}</p>}
+      {years != null && <p><span className="label">{t('years')}</span> {t('years_n', { n: years })}</p>}
       {!!roles.length && (
         <>
           <p className="label">{t('roles')}</p>
@@ -70,15 +71,18 @@ export function NomineeFacts({ nominee, collapsible = false }) {
   ) : facts;
 }
 
-export function NomineeCard({ nominee, category, canVote, details = false }) {
+export function NomineeCard({ nominee, category, canVote, inCategory = false }) {
   const { t } = useI18n();
+  const { group_name: group, years } = nominee;
+  const tenure = inCategory && years != null ? t(years === 1 ? 'service_year_one' : 'service_year_many', { n: years }) : '';
+  const place = group && tenure ? `${group} (${tenure})` : group || tenure;
   return (
     <article className="nominee">
       <div className="portrait"><Avatar nominee={nominee} size={160} /></div>
       <h3>{nominee.name}</h3>
-      {nominee.group_name && <p className="place">{nominee.group_name}</p>}
-      <p>{category.name}</p>
-      <NomineeFacts nominee={nominee} collapsible={!details} />
+      {place && <p className="place">{place}</p>}
+      {!inCategory && <p>{category.name}</p>}
+      <NomineeFacts nominee={nominee} collapsible={!inCategory} showYears={!inCategory} />
       {canVote && (
         <Link className="btn btn-warning w-100" href={`/vote/${category.id}?n=${nominee.id}`} aria-label={`${t(category.eff_mode === 'rating' ? 'rate_action' : 'vote_action')} ${nominee.name}`}>
           {t(category.eff_mode === 'rating' ? 'rate_action' : 'vote_action')}

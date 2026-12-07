@@ -82,6 +82,8 @@
  "nominee_place": "Nominee’s :g",
  "years": "Years of service",
  "years_n": ":n year(s)",
+ "service_year_one": ":n year",
+ "service_year_many": ":n years",
  "roles": "Responsibilities",
  "roles_ph": "One responsibility per line",
  "about": "Other information",
