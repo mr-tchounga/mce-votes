@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/client';
 import { useAdmin } from '@/components/Admin';
 import { useI18n } from '@/components/I18n';
@@ -10,14 +10,19 @@ export default function Results() {
   const { fail } = useAdmin();
   const [data, setData] = useState(null);
   const [query, setQuery] = useState('');
-  const [shown, setShown] = useState('');
   const [editing, setEditing] = useState(false);
-  const load = useCallback((q) => api('/api/admin/results' + (q ? `?q=${encodeURIComponent(q)}` : '')).then(setData).catch(fail), [fail]);
-  useEffect(() => { load(shown); }, [load, shown]);
+  const ticket = useRef(0);
+  const load = useCallback((q) => {
+    const mine = ++ticket.current;
+    return api('/api/admin/results' + (q ? `?q=${encodeURIComponent(q)}` : ''))
+      .then((d) => { if (mine === ticket.current) setData(d); })
+      .catch((e) => { if (mine === ticket.current) fail(e); });
+  }, [fail]);
+  useEffect(() => { load(query.trim()); }, [load, query]);
 
   async function drop(b) {
     if (!confirm(t('del_vote', { phone: b.phone }))) return;
-    try { await api('/api/admin', { action: 'removeBallot', id: b.id }); await load(shown); }
+    try { await api('/api/admin', { action: 'removeBallot', id: b.id }); await load(query.trim()); }
     catch (e) { fail(e); }
   }
 
@@ -38,12 +43,9 @@ export default function Results() {
         </div></div>))}
       <div className="d-flex justify-content-between align-items-center gap-2 mb-2">
         <h2 className="h6 mb-0">{t('latest')}</h2>
-        {!!data.latest.length && <EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} save={false} />}
+        {(editing || !!data.latest.length) && <EditBar editing={editing} onEdit={() => setEditing(true)} onCancel={() => setEditing(false)} save={false} />}
       </div>
-      <form className="d-flex gap-2 mb-3" onSubmit={(e) => { e.preventDefault(); setShown(query.trim()); }}>
-        <input className="form-control" placeholder={t('find_vote')} aria-label={t('find_vote')} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button className="btn btn-outline-secondary" aria-label={t('find_vote')}>⌕</button>
-      </form>
+      <input className="form-control mb-3" type="search" placeholder={t('find_vote')} aria-label={t('find_vote')} value={query} onChange={(e) => setQuery(e.target.value)} />
       <ul className="list-group">
         {data.latest.map((b) => (
           <li className="list-group-item d-flex align-items-center justify-content-between gap-2" key={b.id}>
