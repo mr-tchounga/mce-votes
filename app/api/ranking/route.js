@@ -14,8 +14,8 @@ export const GET = route(async () => {
     else if (c.ballots < MIN_BALLOTS) list.push({ ...base, enough: false });
     else list.push({
       ...base, enough: true,
-      nominees: c.nominees.map(({ id, name, photo_v, value, share }) =>
-        ({ id, name, photo_v, share, rank: 1 + c.nominees.filter((o) => o.value > value).length })),
+      nominees: c.nominees.map(({ id, name, photo_v, group_name, value, share }) =>
+        ({ id, name, photo_v, group_name, share, rank: 1 + c.nominees.filter((o) => o.value > value).length })),
     });
   }
   return json({ enabled: true, categories: list });

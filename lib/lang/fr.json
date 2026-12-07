@@ -77,6 +77,7 @@
  "in_use": "Élément utilisé : suppression impossible.",
  "parish": "paroisse",
  "district": "district",
+ "nominee_place": ":g du nominé",
  "latest": "Derniers votes",
  "totals": ":a votants · :b votes",
  "empty": "Rien pour l’instant.",

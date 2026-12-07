@@ -49,6 +49,7 @@ export function NomineeCard({ nominee, category, canVote }) {
     <article className="nominee">
       <div className="portrait"><Avatar nominee={nominee} size={160} /></div>
       <h3>{nominee.name}</h3>
+      {nominee.group_name && <p className="place">{nominee.group_name}</p>}
       <p>{category.name}</p>
       {canVote && (
         <Link className="btn btn-warning w-100" href={`/vote/${category.id}?n=${nominee.id}`} aria-label={`${t(category.eff_mode === 'rating' ? 'rate_action' : 'vote_action')} ${nominee.name}`}>

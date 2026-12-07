@@ -77,6 +77,7 @@
  "in_use": "Item in use: cannot delete.",
  "parish": "parish",
  "district": "district",
+ "nominee_place": "Nominee’s :g",
  "latest": "Latest votes",
  "totals": ":a voters · :b votes",
  "empty": "Nothing yet.",

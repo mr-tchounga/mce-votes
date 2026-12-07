@@ -69,7 +69,7 @@ function VoterList({ jury, onExpired }) {
                 <div className="fw-semibold">{b.category}</div>
                 {b.picks.map((p) => (
                   <div className="text-secondary" key={p.nominee}>
-                    {p.nominee}
+                    {p.nominee}{p.group_name ? ` · ${p.group_name}` : ''}
                     {p.scores?.map((s) => ` · ${s.criterion} ${s.score}/${s.max}`).join('')}
                     {p.total != null ? ` (${p.total}/100)` : ''}
                   </div>))}

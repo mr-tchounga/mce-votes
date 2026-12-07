@@ -48,7 +48,7 @@ try {
   check('category follows event mode', single.eff_mode === 'single');
   check('location follows the event', single.eff_locate === 1 && multi.eff_locate === 1);
   check('private category has a 6-char code', /^[A-Z2-9]{6}$/.test(secret.access_code));
-  for (const c of d.categories) for (const n of ['X', 'Y']) await act('addNominee', { name: `${c.name} ${n}`, category_id: c.id });
+  for (const c of d.categories) for (const n of ['X', 'Y']) await act('addNominee', { name: `${c.name} ${n}`, category_id: c.id, group_id: g1.id });
   d = await admin('/api/admin');
   const noms = (c) => d.nominees.filter((n) => n.category_id === c.id).map((n) => n.id);
 
@@ -118,6 +118,14 @@ try {
   check('voted nominee cannot be deleted', (await act('remove', { type: 'nominee', id: r1 })).error === 'in_use');
   check('used criterion cannot be deleted', (await act('remove', { type: 'criterion', id: k1.id })).error === 'in_use');
   check('used group cannot be deleted', (await act('remove', { type: 'group', id: g1.id })).error === 'in_use');
+  await act('addGroup', { name: 'Paroisse C' });
+  const g3 = (await admin('/api/admin')).groups.find((g) => g.name === 'Paroisse C');
+  await act('addNominee', { name: 'Only C', category_id: single.id, group_id: g3.id });
+  check('a parish used only by a nominee cannot be deleted', (await act('remove', { type: 'group', id: g3.id })).error === 'in_use');
+  const only = (await admin('/api/admin')).nominees.find((n) => n.name === 'Only C');
+  check('a nominee can be moved to another parish', (await act('setNomineeGroup', { id: only.id, group_id: g2.id })).ok === true);
+  await act('remove', { type: 'nominee', id: only.id });
+  check('an unused parish can be deleted', (await act('remove', { type: 'group', id: g3.id })).ok === true);
 
   await act('addPerson', { role: 'chief', name: 'Chief', group_id: g1.id });
   await act('addPerson', { role: 'jury', name: 'Judge' });
@@ -129,7 +137,7 @@ try {
   check('voter list needs a code', (await chief('/api/access/voters')).status === 401);
   check('representative signs in', (await chief('/api/access', { code })).status === 200);
   const list = await chief('/api/access/voters');
-  check('sees all groups', list.total === 2 && new Set(list.voters.map((v) => v.group_id)).size === 2);
+  check('sees all groups', list.total === 3 && new Set(list.voters.map((v) => v.group_id)).size === 2);
   check('representative never sees choices or location', !/nominee|"lat"|score|ballot/.test(JSON.stringify(list.voters)));
   const juryId = d.people.find((p) => p.role === 'jury').id;
   const { code: juryCode } = await act('personCode', { id: juryId });
@@ -142,7 +150,7 @@ try {
     && jean.ballots.some((b) => b.picks.map((p) => p.nominee).sort().join() === 'Multi X,Multi Y'));
   check('jury sees rating scores', ratingPick.total === 100 && ratingPick.scores.length === 2);
   check('jury does not see location', !/"lat"/.test(JSON.stringify(seen.voters)));
-  check('search and group filter', (await chief('/api/access/voters?q=677')).total === 1 && (await chief(`/api/access/voters?group=${g1.id}`)).total === 1);
+  check('search and group filter', (await chief('/api/access/voters?q=677')).total === 1 && (await chief(`/api/access/voters?group=${g1.id}`)).total === 2);
   check('representative is not admin', (await chief('/api/admin')).status === 401 && (await chief('/api/admin/results')).status === 401);
   await act('personCode', { id: chiefId });
   check('code reset ends the session', (await chief('/api/access/voters')).status === 401);
@@ -160,6 +168,7 @@ try {
   check('private category ranking stays closed', rank.categories.find((c) => c.id === secret.id).locked === true && !rank.categories.find((c) => c.id === secret.id).nominees);
   const home = await voter('/api/public');
   check('welcome data: private nominees withheld, no codes', home.settings.tagline === 'Hello' && !home.nominees.some((n) => n.category_id === secret.id) && !JSON.stringify(home).includes('access_code'));
+  check('public nominees show their parish or district', home.nominees.length > 0 && home.nominees.every((n) => n.group_name === 'Paroisse A'));
   await act('saveEvent', { ...d.settings, ends_at: Date.now() - 1000 });
   check('voting closes at the closing time', (await voter('/api/vote', ballot(single, { phone: '655000999', nominees: [noms(single)[0]] }))).error === 'closed');
   await act('saveEvent', { ...d.settings, is_open: false, ends_at: null });

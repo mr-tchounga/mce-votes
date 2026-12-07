@@ -38,6 +38,7 @@ export default function Ranking() {
                 <li key={n.id} className={`place-${i + 1}`}>
                   <Avatar nominee={n} size={i === 0 ? 96 : 72} />
                   <strong>{n.name}</strong>
+                  {n.group_name && <small className="d-block">{n.group_name}</small>}
                   <span>{n.share}{unit}</span>
                   <div className="step">{n.rank}</div>
                 </li>))}
@@ -48,7 +49,7 @@ export default function Ranking() {
                   <b>{n.rank}</b>
                   <Avatar nominee={n} size={40} />
                   <div>
-                    <div className="d-flex justify-content-between gap-2"><span>{n.name}</span><strong>{n.share}{unit}</strong></div>
+                    <div className="d-flex justify-content-between gap-2"><span>{n.name}{n.group_name && <small className="d-block text-secondary">{n.group_name}</small>}</span><strong>{n.share}{unit}</strong></div>
                     <div className="meter"><i style={{ width: `${Math.min(100, n.share)}%` }} /></div>
                   </div>
                 </li>))}

@@ -10,8 +10,9 @@ export const GET = route(async () => {
     categories: await categories(),
     criteria: await q('SELECT * FROM criteria ORDER BY id'),
     groups: await q('SELECT * FROM vote_groups ORDER BY name'),
-    nominees: await q(`SELECT n.id, n.name, n.photo_v, n.category_id, c.name AS category FROM nominees n
-      JOIN categories c ON c.id = n.category_id ORDER BY c.ord, n.name`),
+    nominees: await q(`SELECT n.id, n.name, n.photo_v, n.category_id, n.group_id, c.name AS category, g.name AS group_name
+      FROM nominees n JOIN categories c ON c.id = n.category_id
+      LEFT JOIN vote_groups g ON g.id = n.group_id ORDER BY c.ord, n.name`),
     people: await q(`SELECT p.id, p.name, p.role, p.group_id, g.name AS group_name, p.code_hash IS NOT NULL AS has_code
       FROM people p LEFT JOIN vote_groups g ON g.id = p.group_id ORDER BY p.name`),
   });
@@ -117,8 +118,14 @@ const actions = {
   async addGroup(b) { await q('INSERT INTO vote_groups (name) VALUES (?)', [name(b.name)]); },
   async addNominee(b) {
     const c = await find('categories', b.category_id);
+    const group = await find('vote_groups', b.group_id);
     const image = b.photo ? photo(b.photo) : null;
-    await q('INSERT INTO nominees (name, category_id, photo, photo_v) VALUES (?, ?, ?, ?)', [name(b.name), c.id, image, image ? Date.now() : 0]);
+    await q('INSERT INTO nominees (name, category_id, group_id, photo, photo_v) VALUES (?, ?, ?, ?, ?)', [name(b.name), c.id, group.id, image, image ? Date.now() : 0]);
+  },
+  async setNomineeGroup(b) {
+    const n = await find('nominees', b.id);
+    const group = await find('vote_groups', b.group_id);
+    await q('UPDATE nominees SET group_id = ? WHERE id = ?', [group.id, n.id]);
   },
   async setPhoto(b) {
     await find('nominees', b.id);
@@ -146,7 +153,7 @@ const actions = {
     const rules = {
       category: ['categories', ['SELECT 1 FROM nominees WHERE category_id = ?', 'SELECT 1 FROM ballots WHERE category_id = ?']],
       criterion: ['criteria', ['SELECT 1 FROM ballot_items WHERE criterion_id = ?']],
-      group: ['vote_groups', ['SELECT 1 FROM ballots WHERE group_id = ?', 'SELECT 1 FROM people WHERE group_id = ?']],
+      group: ['vote_groups', ['SELECT 1 FROM ballots WHERE group_id = ?', 'SELECT 1 FROM people WHERE group_id = ?', 'SELECT 1 FROM nominees WHERE group_id = ?']],
       nominee: ['nominees', ['SELECT 1 FROM ballot_items WHERE nominee_id = ?']],
       person: ['people', []],
     };

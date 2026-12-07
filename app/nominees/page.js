@@ -13,7 +13,8 @@ export default function Nominees() {
   useEffect(() => { setFilter(Number(new URLSearchParams(window.location.search).get('c')) || 0); }, []);
   if (!data) return error ? <Alert message={error} /> : <Loading />;
   const { settings, categories, nominees } = data;
-  const match = (n) => n.name.toLowerCase().includes(search.trim().toLowerCase());
+  const q = search.trim().toLowerCase();
+  const match = (n) => n.name.toLowerCase().includes(q) || (n.group_name || '').toLowerCase().includes(q);
   const shown = categories.filter((c) => !filter || c.id === filter);
   const found = shown.some((c) => c.locked || nominees.some((n) => n.category_id === c.id && match(n)));
   const pick = (id) => { setFilter(id); window.history.replaceState(null, '', id ? `/nominees?c=${id}` : '/nominees'); };

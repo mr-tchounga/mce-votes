@@ -8,7 +8,7 @@ export const GET = route(async () => {
   await requireAdmin();
   const cats = (await tally()).map((c) => ({
     id: c.id, name: c.name, is_private: c.is_private, eff_mode: c.eff_mode, ballots: c.ballots,
-    nominees: c.nominees.map(({ id, name, value }) => ({ id, name, value })),
+    nominees: c.nominees.map(({ id, name, group_name, value }) => ({ id, name, group_name, value })),
   }));
   return json({
     categories: cats,

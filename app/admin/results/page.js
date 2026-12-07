@@ -21,7 +21,7 @@ export default function Results() {
             <small className="text-secondary ms-1">{t('raters', { n: c.ballots })}</small></h2>
           {c.nominees.map((n, i) => (
             <div className="d-flex justify-content-between border-bottom py-1" key={n.id}>
-              <span>{i + 1}. {n.name}</span><strong>{n.value}{c.eff_mode === 'rating' ? ' / 100' : ''}</strong>
+              <span>{i + 1}. {n.name}{n.group_name && <small className="text-secondary"> · {n.group_name}</small>}</span><strong>{n.value}{c.eff_mode === 'rating' ? ' / 100' : ''}</strong>
             </div>))}
           {!c.nominees.length && <small className="text-secondary">{t('nonom')}</small>}
         </div></div>))}

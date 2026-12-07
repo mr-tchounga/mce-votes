@@ -21,7 +21,7 @@ function attachChoices(voters, rows) {
     }
     let pick = ballot.picks.find((p) => p.nominee === r.nominee);
     if (!pick) {
-      pick = { nominee: r.nominee };
+      pick = { nominee: r.nominee, group_name: r.nominee_group };
       ballot.picks.push(pick);
     }
     if (r.criterion) {
@@ -57,12 +57,13 @@ export const GET = route(async (req) => {
       COUNT(*) AS cats, MAX(b.created_at) AS last_at ${base} ORDER BY last_at DESC LIMIT ? OFFSET ?`, [...args, PER_PAGE, (page - 1) * PER_PAGE]);
   if (user.role === 'jury' && voters.length) {
     const match = voters.map(() => '(b.phone = ? AND b.group_id = ?)').join(' OR ');
-    const rows = await q(`SELECT b.phone, b.group_id, b.category_id, c.name AS category, n.name AS nominee,
+    const rows = await q(`SELECT b.phone, b.group_id, b.category_id, c.name AS category, n.name AS nominee, ng.name AS nominee_group,
         k.name AS criterion, k.score AS max_score, i.score
       FROM ballots b
       JOIN categories c ON c.id = b.category_id
       JOIN ballot_items i ON i.ballot_id = b.id
       JOIN nominees n ON n.id = i.nominee_id
+      LEFT JOIN vote_groups ng ON ng.id = n.group_id
       LEFT JOIN criteria k ON k.id = i.criterion_id
       WHERE ${match}
       ORDER BY b.id, n.name, k.id`, voters.flatMap((v) => [v.phone, v.group_id]));

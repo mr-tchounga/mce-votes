@@ -13,7 +13,8 @@ export const GET = route(async () => {
     list.push({ ...publicCategory(c), locked });
     if (!locked) open.push(c.id);
   }
-  const nominees = await q('SELECT id, name, photo_v, category_id FROM nominees ORDER BY name');
+  const nominees = await q(`SELECT n.id, n.name, n.photo_v, n.category_id, g.name AS group_name
+    FROM nominees n LEFT JOIN vote_groups g ON g.id = n.group_id ORDER BY n.name`);
   return json({
     settings: await settings(),
     categories: list,

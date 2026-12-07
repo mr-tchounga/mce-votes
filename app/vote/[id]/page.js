@@ -144,7 +144,8 @@ export default function Ballot({ params }) {
           {nominees.map((n) => mode === 'rating' ? (
             <div className="col-12 col-md-6" key={n.id} id={`nominee-${n.id}`}>
               <fieldset className={`card h-100 ${criteria.some((k) => invalid.includes(`${n.id}:${k.id}`)) ? 'border-danger' : ''}`}><div className="card-body">
-                <div className="d-flex align-items-center gap-3 mb-2"><Avatar nominee={n} /><strong>{n.name}</strong>
+                <div className="d-flex align-items-center gap-3 mb-2"><Avatar nominee={n} />
+                  <div><strong className="d-block">{n.name}</strong>{n.group_name && <small className="text-secondary">{n.group_name}</small>}</div>
                   <span className="ms-auto badge text-bg-warning">{total(n.id)} / 100</span></div>
                 {criteria.map((k) => (
                   <label className="d-flex align-items-center gap-2 mb-1" key={k.id}>
@@ -160,6 +161,7 @@ export default function Ballot({ params }) {
               <label className="card h-100 text-center pick"><span className="card-body d-flex flex-column align-items-center gap-2">
                 <Avatar nominee={n} />
                 <span className="fw-bold">{n.name}</span>
+                {n.group_name && <span className="small text-secondary">{n.group_name}</span>}
                 <input className="form-check-input mt-auto" type={mode === 'single' ? 'radio' : 'checkbox'} name="nominee"
                   checked={picked.includes(n.id)} onChange={(e) => choose(n.id, e.target.checked)} />
               </span></label>
