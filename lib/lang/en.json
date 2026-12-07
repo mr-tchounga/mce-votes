@@ -81,6 +81,8 @@
  "district": "district",
  "nominee_place": "Nominee’s :g",
  "latest": "Latest votes",
+ "find_vote": "Find a number…",
+ "del_vote": "Delete the vote of :phone? After checking, this number can vote again in that category.",
  "totals": ":a voters · :b votes",
  "empty": "Nothing yet.",
  "mode_single": "1 nominee",

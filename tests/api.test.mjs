@@ -73,6 +73,10 @@ try {
   check('bad phone refused', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]], phone: '123' }))).error === 'bad_phone');
   check('single vote saved', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]] }))).status === 200);
   check('same number (+237 form) refused', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[1]], phone: '+237 699 000 001' }))).error === 'dup');
+  const jeanVote = (await admin('/api/admin/results?q=699000001')).latest.find((b) => b.category === 'Single');
+  check('admin can delete a vote so the number can vote again', jeanVote && (await act('removeBallot', { id: jeanVote.id })).ok === true
+    && !(await admin('/api/admin/results?q=699000001')).latest.some((b) => b.category === 'Single')
+    && (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]] }))).status === 200);
   check('category can turn location off', (await act('categorySettings', { id: multi.id, mode: 'multiple', locate: '0' })).status === 200);
   const located = await admin('/api/admin');
   check('that category no longer requires location', located.categories.find((c) => c.id === multi.id).eff_locate === 0);

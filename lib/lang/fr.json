@@ -81,6 +81,8 @@
  "district": "district",
  "nominee_place": ":g du nominé",
  "latest": "Derniers votes",
+ "find_vote": "Chercher un numéro…",
+ "del_vote": "Supprimer le vote de :phone ? Après vérification, ce numéro pourra voter à nouveau dans cette catégorie.",
  "totals": ":a votants · :b votes",
  "empty": "Rien pour l’instant.",
  "mode_single": "1 nominé",

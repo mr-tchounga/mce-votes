@@ -19,13 +19,13 @@ export function Alert({ kind = 'danger', message, params }) {
   return message ? <div className={`alert alert-${kind}`} role="alert">{t(message, params)}</div> : null;
 }
 
-/** Read-only until Edit. Save and Cancel then apply or drop the draft. */
-export function EditBar({ editing, onEdit, onSave, onCancel, submit = false }) {
+/** Read-only until Edit. Save and Cancel then apply or drop the draft. Omit save when the only action applies immediately. */
+export function EditBar({ editing, onEdit, onSave, onCancel, submit = false, save = true }) {
   const { t } = useI18n();
   if (!editing) return <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onEdit}>✎ {t('edit')}</button>;
   return (
     <div className="d-flex gap-2">
-      <button type={submit ? 'submit' : 'button'} className="btn btn-sm btn-warning" onClick={submit ? undefined : onSave}>{t('save')}</button>
+      {save && <button type={submit ? 'submit' : 'button'} className="btn btn-sm btn-warning" onClick={submit ? undefined : onSave}>{t('save')}</button>}
       <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onCancel}>{t('cancel')}</button>
     </div>
   );

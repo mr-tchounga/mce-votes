@@ -172,6 +172,12 @@ const actions = {
     }
     throw new Fail('server_error', 500);
   },
+  /** Removes one ballot so its phone can vote again in that category. Items go first; foreign keys are not relied on. */
+  async removeBallot(b) {
+    const row = await find('ballots', b.id);
+    await q('DELETE FROM ballot_items WHERE ballot_id = ?', [row.id]);
+    await q('DELETE FROM ballots WHERE id = ?', [row.id]);
+  },
   async remove(b) {
     const id = Number(b.id);
     const rules = {
