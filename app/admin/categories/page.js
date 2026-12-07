@@ -60,13 +60,13 @@ export default function Categories() {
         <h1 className="h4 mb-0">{t('categories')}</h1>
         {!!data.categories.length && <EditBar editing={editing} onEdit={begin} onSave={save} onCancel={cancel} />}
       </div>
-      <form className="row g-2 mb-3 align-items-center" onSubmit={add}>
-        <div className="col-12 col-md"><input className="form-control" placeholder={t('name')} aria-label={t('name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
-        <div className="col-6 col-md-3"><label className="form-label small mb-0">{t('mode')}</label><ModeSelect inherit={data.settings.mode} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} /></div>
-        {addingRating && <div className="col-12 col-md-4"><RateAllSelect value={form.rate_all} onChange={(e) => setForm({ ...form, rate_all: e.target.value })} /></div>}
-        <div className="col-6 col-md-3"><LocateSelect inherit={data.settings.locate} value={form.locate} onChange={(e) => setForm({ ...form, locate: e.target.value })} /></div>
-        <div className="col-5 col-md-auto"><label className="form-check"><input className="form-check-input" type="checkbox" checked={form.is_private} onChange={(e) => setForm({ ...form, is_private: e.target.checked })} /> 🔒 {t('private')}</label></div>
-        <div className="col-12 col-md-auto"><button className="btn btn-warning w-100">{t('add')}</button></div>
+      <form className="row g-2 mb-3 align-items-end" onSubmit={add}>
+        <div className="col-12"><input className="form-control" placeholder={t('name')} aria-label={t('name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
+        <div className="col-6 col-lg"><label className="form-label small mb-0">{t('mode')}</label><ModeSelect inherit={data.settings.mode} value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} /></div>
+        {addingRating && <div className="col-12 col-lg"><RateAllSelect value={form.rate_all} onChange={(e) => setForm({ ...form, rate_all: e.target.value })} /></div>}
+        <div className="col-6 col-lg"><LocateSelect inherit={data.settings.locate} value={form.locate} onChange={(e) => setForm({ ...form, locate: e.target.value })} /></div>
+        <div className="col-auto"><label className="form-check mb-0"><input className="form-check-input" type="checkbox" checked={form.is_private} onChange={(e) => setForm({ ...form, is_private: e.target.checked })} /> 🔒 {t('private')}</label></div>
+        <div className="col-12"><button className="btn btn-warning">{t('add')}</button></div>
       </form>
       <ul className="list-group">
         {data.categories.map((c) => <Row key={c.id} c={c} editing={editing} draft={draft[c.id]} patch={(partial) => patch(c.id, partial)} />)}
@@ -85,18 +85,18 @@ function Row({ c, editing, draft, patch }) {
     <li className="list-group-item">
       {live ? (
         <>
-          <div className="d-flex justify-content-end mb-2">
-            <button type="button" className="btn btn-sm btn-outline-danger" aria-label={`✕ ${c.name}`} onClick={() => remove('category', c.id)}>✕</button>
-          </div>
           <div className="row g-2 align-items-end">
-            <div className="col-12 col-md-4"><label className="form-label small mb-0">{t('name')}</label>
-              <input className="form-control form-control-sm" aria-label={t('name')} value={draft.name} onChange={(e) => patch({ name: e.target.value })} required /></div>
-            <div className="col-12 col-sm-6 col-md-4"><label className="form-label small mb-0">{t('mode')}</label>
+            <div className="col-12 d-flex align-items-end gap-2">
+              <div className="flex-grow-1"><label className="form-label small mb-0">{t('name')}</label>
+                <input className="form-control form-control-sm" aria-label={t('name')} value={draft.name} onChange={(e) => patch({ name: e.target.value })} required /></div>
+              <button type="button" className="btn btn-sm btn-outline-danger" aria-label={`✕ ${c.name}`} onClick={() => remove('category', c.id)}>✕</button>
+            </div>
+            <div className="col-6 col-lg"><label className="form-label small mb-0">{t('mode')}</label>
               <ModeSelect className="form-select-sm" inherit={data.settings.mode} value={draft.mode} onChange={(e) => patch({ mode: e.target.value })} /></div>
-            {rating && <div className="col-12 col-md-4"><label className="form-label small mb-0">{t('rate_rule')}</label>
+            {rating && <div className="col-12 col-lg"><label className="form-label small mb-0">{t('rate_rule')}</label>
               <RateAllSelect small value={draft.rate_all} onChange={(e) => patch({ rate_all: e.target.value })} /></div>}
-            <div className="col-12 col-sm-6 col-md-4"><LocateSelect className="form-select-sm" inherit={data.settings.locate} value={draft.locate} onChange={(e) => patch({ locate: e.target.value })} /></div>
-            <div className="col-auto"><label className="form-check"><input className="form-check-input" type="checkbox" checked={draft.is_private} onChange={(e) => patch({ is_private: e.target.checked })} /> 🔒 {t('private')}</label></div>
+            <div className="col-6 col-lg"><LocateSelect className="form-select-sm" inherit={data.settings.locate} value={draft.locate} onChange={(e) => patch({ locate: e.target.value })} /></div>
+            <div className="col-auto"><label className="form-check mb-0"><input className="form-check-input" type="checkbox" checked={draft.is_private} onChange={(e) => patch({ is_private: e.target.checked })} /> 🔒 {t('private')}</label></div>
             {rating && <div className="col-auto"><Link className="btn btn-sm btn-outline-secondary" href={`/admin/categories/${c.id}`}>{t('criteria')} ({c.crit_n})</Link></div>}
           </div>
         </>
