@@ -199,6 +199,17 @@ try {
   const m = rank.categories.find((c) => c.id === multi.id);
   check('ranking shows order and share, not raw counts', m.nominees[0].id === noms(multi)[1] && m.nominees[0].rank === 1 && m.nominees[0].share === 83.3 && !('value' in m.nominees[0]));
   check('private category ranking stays closed', rank.categories.find((c) => c.id === secret.id).locked === true && !rank.categories.find((c) => c.id === secret.id).nominees);
+  const secretNow = (await admin('/api/admin')).categories.find((c) => c.id === secret.id);
+  const insider = client('10.0.0.8');
+  check('insider unlocks the private category', (await insider(`/api/ballot/${secret.id}/unlock`, { code: secretNow.access_code })).status === 200);
+  check('private category accepts a vote', (await insider('/api/vote', ballot(secret, { phone: '655000111', nominees: [noms(secret)[0]] }))).status === 200);
+  check('public ranking can be opened for a private category', (await act('categorySettings', { id: secret.id, mode: 'single', is_private: true, rank_public: 1 })).status === 200);
+  const opened = await client('10.0.0.7')('/api/ranking');
+  const shown = opened.categories.find((c) => c.id === secret.id);
+  check('that ranking is visible without the code', shown.locked !== true && shown.nominees[0].name === 'Secret X' && shown.nominees[0].share === 100 && !JSON.stringify(opened).includes(secretNow.access_code));
+  check('a public ranking does not reveal the nominees list', !(await client('10.0.0.7')('/api/public')).nominees.some((n) => n.category_id === secret.id));
+  check('private ranking can be closed again', (await act('categorySettings', { id: secret.id, mode: 'single', is_private: true, rank_public: 0 })).status === 200
+    && (await client('10.0.0.7')('/api/ranking')).categories.find((c) => c.id === secret.id).locked === true);
   const home = await voter('/api/public');
   check('welcome data: private nominees withheld, no codes', home.settings.tagline === 'Hello' && !home.nominees.some((n) => n.category_id === secret.id) && !JSON.stringify(home).includes('access_code'));
   check('public nominees show their parish or district', home.nominees.length > 0 && home.nominees.every((n) => n.group_name === 'Paroisse A'));

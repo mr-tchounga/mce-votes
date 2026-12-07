@@ -7,9 +7,19 @@ import LocateSelect from '@/components/LocateSelect';
 import ModeSelect from '@/components/ModeSelect';
 import { EditBar } from '@/components/ui';
 
-const blank = { name: '', mode: '', locate: '', rate_all: '1', is_private: false };
+const blank = { name: '', mode: '', locate: '', rate_all: '1', is_private: false, rank_public: false };
 const locateOf = (c) => (c.locate == null ? '' : (c.locate ? '1' : '0'));
-const draftOf = (c) => ({ name: c.name, mode: c.mode || '', locate: locateOf(c), rate_all: c.rate_all ? '1' : '0', is_private: !!c.is_private });
+const draftOf = (c) => ({ name: c.name, mode: c.mode || '', locate: locateOf(c), rate_all: c.rate_all ? '1' : '0', is_private: !!c.is_private, rank_public: !!c.rank_public });
+
+function RankSelect({ value, onChange, small }) {
+  const { t } = useI18n();
+  return (
+    <select className={`form-select ${small ? 'form-select-sm' : ''}`} aria-label={t('rank_visibility')} value={value ? '1' : '0'} onChange={onChange}>
+      <option value="0">{t('rank_private')}</option>
+      <option value="1">{t('rank_public')}</option>
+    </select>
+  );
+}
 
 function RateAllSelect({ value, onChange, small }) {
   const { t } = useI18n();
@@ -46,9 +56,9 @@ export default function Categories() {
       const d = draft[c.id];
       const rating = (d.mode || data.settings.mode) === 'rating';
       const same = d.name.trim() === c.name && d.mode === (c.mode || '') && d.locate === locateOf(c)
-        && d.is_private === !!c.is_private && (!rating || d.rate_all === (c.rate_all ? '1' : '0'));
+        && d.is_private === !!c.is_private && !!d.rank_public === !!c.rank_public && (!rating || d.rate_all === (c.rate_all ? '1' : '0'));
       if (same) continue;
-      const saved = await run('categorySettings', { id: c.id, name: d.name, mode: d.mode, locate: d.locate, is_private: d.is_private, ...(rating ? { rate_all: d.rate_all } : {}) });
+      const saved = await run('categorySettings', { id: c.id, name: d.name, mode: d.mode, locate: d.locate, is_private: d.is_private, rank_public: d.is_private && d.rank_public, ...(rating ? { rate_all: d.rate_all } : {}) });
       if (!saved) return;
     }
     setEditing(false);
@@ -66,6 +76,11 @@ export default function Categories() {
         {addingRating && <div className="col-12 col-lg"><RateAllSelect value={form.rate_all} onChange={(e) => setForm({ ...form, rate_all: e.target.value })} /></div>}
         <div className="col-6 col-lg"><LocateSelect inherit={data.settings.locate} value={form.locate} onChange={(e) => setForm({ ...form, locate: e.target.value })} /></div>
         <div className="col-auto"><label className="form-check mb-0"><input className="form-check-input" type="checkbox" checked={form.is_private} onChange={(e) => setForm({ ...form, is_private: e.target.checked })} /> 🔒 {t('private')}</label></div>
+        {form.is_private && <div className="col-12 col-lg">
+          <label className="form-label small mb-0">{t('rank_visibility')}</label>
+          <RankSelect value={form.rank_public} onChange={(e) => setForm({ ...form, rank_public: e.target.value === '1' })} />
+          <div className="form-text">{t('rank_visibility_help')}</div>
+        </div>}
         <div className="col-12"><button className="btn btn-warning">{t('add')}</button></div>
       </form>
       <ul className="list-group">
@@ -97,6 +112,10 @@ function Row({ c, editing, draft, patch }) {
               <RateAllSelect small value={draft.rate_all} onChange={(e) => patch({ rate_all: e.target.value })} /></div>}
             <div className="col-6 col-lg"><LocateSelect className="form-select-sm" inherit={data.settings.locate} value={draft.locate} onChange={(e) => patch({ locate: e.target.value })} /></div>
             <div className="col-auto"><label className="form-check mb-0"><input className="form-check-input" type="checkbox" checked={draft.is_private} onChange={(e) => patch({ is_private: e.target.checked })} /> 🔒 {t('private')}</label></div>
+            {draft.is_private && <div className="col-12 col-lg">
+              <label className="form-label small mb-0">{t('rank_visibility')}</label>
+              <RankSelect small value={draft.rank_public} onChange={(e) => patch({ rank_public: e.target.value === '1' })} />
+            </div>}
             {rating && <div className="col-auto"><Link className="btn btn-sm btn-outline-secondary" href={`/admin/categories/${c.id}`}>{t('criteria')} ({c.crit_n})</Link></div>}
           </div>
         </>
@@ -107,6 +126,7 @@ function Row({ c, editing, draft, patch }) {
             <div className="small text-secondary">{t('nn', { n: c.n })} · {t(`mode_${c.eff_mode}`)}
               {c.eff_mode === 'rating' && <> · {t(c.rate_all ? 'rate_mandatory' : 'rate_optional')}</>}
               {' · '}{t(c.eff_locate ? 'locate_on' : 'locate_off')}
+              {!!c.is_private && <> · {t(c.rank_public ? 'rank_public' : 'rank_private')}</>}
               {c.eff_mode === 'rating' && <> · <span className={c.crit_sum === 100 ? 'text-success' : 'text-warning'}>{t('crit_total', { a: c.crit_sum })}</span></>}
             </div>
           </div>

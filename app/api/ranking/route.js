@@ -10,7 +10,8 @@ export const GET = route(async () => {
   const list = [];
   for (const c of await tally()) {
     const base = { id: c.id, name: c.name, eff_mode: c.eff_mode };
-    if (!(await isUnlocked(c))) list.push({ ...base, locked: true });
+    // A private category hides its ranking unless the admin publishes that ranking, or this visitor has the code.
+    if (c.is_private && !c.rank_public && !(await isUnlocked(c))) list.push({ ...base, locked: true });
     else if (c.ballots < MIN_BALLOTS) list.push({ ...base, enough: false });
     else list.push({
       ...base, enough: true,
