@@ -21,7 +21,7 @@
  "loc": "Enable location",
  "locok": "Location captured",
  "ok_btn": "Confirm my vote",
- "dup": "This number has already voted in this category. Please contact the administrator.",
+ "dup": "This number has already been used to vote in this category. If you really own it and you are not the one who voted, tell the administrator. After checking, they will delete that vote.",
  "bad_phone": "Invalid phone number.",
  "geo_required": "Location is required to vote.",
  "done": "Vote recorded, thank you!",

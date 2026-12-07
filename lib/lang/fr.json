@@ -21,7 +21,7 @@
  "loc": "Activer la localisation",
  "locok": "Position enregistrée",
  "ok_btn": "Valider mon vote",
- "dup": "Ce numéro a déjà voté dans cette catégorie. Veuillez contacter l’administrateur.",
+ "dup": "Ce numéro a déjà servi à voter dans cette catégorie. Si vous en êtes bien le propriétaire et que ce n’est pas vous qui avez voté, prévenez l’administrateur : après vérification, il supprimera ce vote.",
  "bad_phone": "Numéro de téléphone invalide.",
  "geo_required": "La localisation est obligatoire pour voter.",
  "done": "Vote enregistré, merci !",
