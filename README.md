@@ -8,7 +8,7 @@ npm install
 cp .env.example .env.local   # then set ADMIN_KEY and SESSION_SECRET
 npm run dev                  # http://localhost:3000
 ```
-Production: `npm run build && npm start`, served over **HTTPS** (required for location).
+Production: `npm run build && npm start`, served over **HTTPS** (required for location). On a server, [docs/DEPLOY.md](docs/DEPLOY.md) runs that build with Docker Compose and a DuckDNS name. The app itself is not built into an image.
 
 - `ADMIN_KEY`: at least 8 characters.
 - `SESSION_SECRET`: at least 32 random characters. Changing it invalidates all jury and representative codes.

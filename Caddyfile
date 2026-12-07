@@ -1,0 +1,7 @@
+{$DOMAIN:localhost} {
+	encode zstd gzip
+	tls {
+		dns duckdns {env.DUCKDNS_API_TOKEN}
+	}
+	reverse_proxy app:3000
+}
