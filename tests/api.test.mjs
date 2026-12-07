@@ -135,6 +135,16 @@ try {
   check('a nominee can be renamed', (await act('setNomineeName', { id: renamed, name: 'Single Renamed' })).ok === true
     && (await admin('/api/admin')).nominees.find((n) => n.id === renamed).name === 'Single Renamed');
   await act('setNomineeName', { id: renamed, name: 'Single X' });
+  check('a nominee can record years, responsibilities and a note', (await act('setNomineeProfile', { id: renamed, years: '6', roles: '- animateur\nchargé de communication', about: 'Papier hygiénique' })).ok === true);
+  const profiled = (await admin('/api/admin')).nominees.find((n) => n.id === renamed);
+  check('responsibilities are kept as separate lines', profiled.years === 6 && profiled.roles === 'animateur\nchargé de communication' && profiled.about === 'Papier hygiénique');
+  const published = (await voter('/api/public')).nominees.find((n) => n.id === renamed);
+  check('the public page receives that profile', published.roles === 'animateur\nchargé de communication' && published.about === 'Papier hygiénique');
+  const ballotNominee = (await voter(`/api/ballot/${single.id}`)).nominees.find((n) => n.id === renamed);
+  check('voters can read the same details on the ballot', ballotNominee.years === published.years
+    && ballotNominee.roles === published.roles && ballotNominee.about === published.about);
+  check('nominee years stay within range', (await act('setNomineeProfile', { id: renamed, years: 81, roles: '', about: '' })).error === 'invalid');
+  await act('setNomineeProfile', { id: renamed, years: '', roles: '', about: '' });
   check('a group can be renamed', (await act('setGroup', { id: g2.id, name: 'Paroisse B2' })).ok === true
     && (await admin('/api/admin')).groups.find((g) => g.id === g2.id).name === 'Paroisse B2');
   await act('setGroup', { id: g2.id, name: 'Paroisse B' });
@@ -210,10 +220,13 @@ try {
   check('a public ranking does not reveal the nominees list', !(await client('10.0.0.7')('/api/public')).nominees.some((n) => n.category_id === secret.id));
   check('private ranking can be closed again', (await act('categorySettings', { id: secret.id, mode: 'single', is_private: true, rank_public: 0 })).status === 200
     && (await client('10.0.0.7')('/api/ranking')).categories.find((c) => c.id === secret.id).locked === true);
+  await act('setNomineeProfile', { id: noms(secret)[0], years: 6, roles: 'Mentor', about: 'Category nominee profile' });
   check('public nominees can be opened for a private category', (await act('categorySettings', { id: secret.id, mode: 'single', is_private: true, noms_public: 1 })).status === 200);
   const listed = await client('10.0.0.7')('/api/public');
   check('those nominees are visible without the code', listed.categories.find((c) => c.id === secret.id).locked === true
     && listed.nominees.some((n) => n.name === 'Secret X' && n.category_id === secret.id) && !JSON.stringify(listed).includes(secretNow.access_code));
+  check('public nominee visibility includes the full profile', listed.nominees.some((n) => n.id === noms(secret)[0]
+    && n.years === 6 && n.roles === 'Mentor' && n.about === 'Category nominee profile'));
   check('seeing nominees does not open voting', (await client('10.0.0.7')(`/api/ballot/${secret.id}`)).locked === true
     && (await client('10.0.0.7')('/api/vote', ballot(secret, { phone: '655000222', nominees: [noms(secret)[1]] }))).status === 403);
   check('private nominees can be hidden again', (await act('categorySettings', { id: secret.id, mode: 'single', is_private: true, noms_public: 0 })).status === 200

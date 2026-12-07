@@ -43,7 +43,34 @@ export function Countdown({ until }) {
   );
 }
 
-export function NomineeCard({ nominee, category, canVote }) {
+/** Responsibilities are stored one per line, and a leading hyphen is only the bullet. */
+export const roleList = (text) => String(text || '').split('\n').map((s) => s.trim()).filter(Boolean);
+
+export function NomineeFacts({ nominee, collapsible = false }) {
+  const { t } = useI18n();
+  const roles = roleList(nominee.roles);
+  if (nominee.years == null && !roles.length && !nominee.about) return null;
+  const facts = (
+    <div className="facts">
+      {nominee.years != null && <p><span className="label">{t('years')}</span> {t('years_n', { n: nominee.years })}</p>}
+      {!!roles.length && (
+        <>
+          <p className="label">{t('roles')}</p>
+          <ul role="list">{roles.map((role, i) => <li key={i}>{role}</li>)}</ul>
+        </>
+      )}
+      {nominee.about && <p className="about">“{nominee.about}”</p>}
+    </div>
+  );
+  return collapsible ? (
+    <details className="nominee-details">
+      <summary aria-label={t('view_nominee_details', { name: nominee.name })}>{t('view_details')}</summary>
+      {facts}
+    </details>
+  ) : facts;
+}
+
+export function NomineeCard({ nominee, category, canVote, details = false }) {
   const { t } = useI18n();
   return (
     <article className="nominee">
@@ -51,6 +78,7 @@ export function NomineeCard({ nominee, category, canVote }) {
       <h3>{nominee.name}</h3>
       {nominee.group_name && <p className="place">{nominee.group_name}</p>}
       <p>{category.name}</p>
+      <NomineeFacts nominee={nominee} collapsible={!details} />
       {canVote && (
         <Link className="btn btn-warning w-100" href={`/vote/${category.id}?n=${nominee.id}`} aria-label={`${t(category.eff_mode === 'rating' ? 'rate_action' : 'vote_action')} ${nominee.name}`}>
           {t(category.eff_mode === 'rating' ? 'rate_action' : 'vote_action')}

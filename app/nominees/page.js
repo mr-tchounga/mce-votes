@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useI18n } from '@/components/I18n';
 import { Alert, Loading } from '@/components/ui';
-import { NomineeCard, usePublic } from '@/components/stage';
+import { NomineeCard, roleList, usePublic } from '@/components/stage';
 
 export default function Nominees() {
   const { t } = useI18n();
@@ -14,7 +14,7 @@ export default function Nominees() {
   if (!data) return error ? <Alert message={error} /> : <Loading />;
   const { settings, categories, nominees } = data;
   const q = search.trim().toLowerCase();
-  const match = (n) => n.name.toLowerCase().includes(q) || (n.group_name || '').toLowerCase().includes(q);
+  const match = (n) => [n.name, n.group_name, n.about, ...roleList(n.roles)].join('\n').toLowerCase().includes(q);
   const shown = categories.filter((c) => !filter || c.id === filter);
   const listed = (c) => nominees.filter((n) => n.category_id === c.id);
   const found = shown.some((c) => (c.locked && !listed(c).length) || listed(c).some(match));
@@ -40,7 +40,7 @@ export default function Nominees() {
               {hidden ? <Link className="btn btn-outline-warning" href={`/vote/${c.id}`}>🔒 {t('private_open')}</Link> : <>
                 {c.locked && <p className="text-secondary">{t('private_vote')}</p>}
                 {!c.ready && <p className="text-secondary">{t('not_ready')}</p>}
-                <div className="nominee-grid">{list.map((n) => <NomineeCard key={n.id} nominee={n} category={c} canVote={settings.accepting && c.ready} />)}</div>
+                <div className="nominee-grid">{list.map((n) => <NomineeCard key={n.id} nominee={n} category={c} details canVote={settings.accepting && c.ready} />)}</div>
               </>}
             </section>);
         })}

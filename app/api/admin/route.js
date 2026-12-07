@@ -10,7 +10,7 @@ export const GET = route(async () => {
     categories: await categories(),
     criteria: await q('SELECT * FROM criteria ORDER BY id'),
     groups: await q('SELECT * FROM vote_groups ORDER BY name'),
-    nominees: await q(`SELECT n.id, n.name, n.photo_v, n.category_id, n.group_id, c.name AS category, g.name AS group_name
+    nominees: await q(`SELECT n.id, n.name, n.photo_v, n.category_id, n.group_id, n.years, n.roles, n.about, c.name AS category, g.name AS group_name
       FROM nominees n JOIN categories c ON c.id = n.category_id
       LEFT JOIN vote_groups g ON g.id = n.group_id ORDER BY c.ord, n.name`),
     people: await q(`SELECT p.id, p.name, p.role, p.group_id, g.name AS group_name, p.code_hash IS NOT NULL AS has_code
@@ -18,6 +18,17 @@ export const GET = route(async () => {
   });
 });
 
+/** Empty stays empty. A number of years is optional and stays within a lifetime. */
+const yearsOrNull = (v) => {
+  if (v === '' || v == null) return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > 80) throw new Fail('invalid');
+  return n;
+};
+/** One responsibility per line. A leading hyphen is the bullet, not part of the text. */
+const roleText = (v) => String(v ?? '').split(/\r?\n/)
+  .map((s) => s.replace(/^\s*[-•–—]\s*/, '').trim()).filter(Boolean).slice(0, 12).map((s) => s.slice(0, 120)).join('\n');
+const note = (v, max) => String(v ?? '').trim().slice(0, max);
 const name = (v, max = 150) => {
   const s = String(v ?? '').trim();
   if (!s || s.length > max) throw new Fail('name_required');
@@ -143,7 +154,12 @@ const actions = {
     const c = await find('categories', b.category_id);
     const group = await find('vote_groups', b.group_id);
     const image = b.photo ? photo(b.photo) : null;
-    await q('INSERT INTO nominees (name, category_id, group_id, photo, photo_v) VALUES (?, ?, ?, ?, ?)', [name(b.name), c.id, group.id, image, image ? Date.now() : 0]);
+    await q('INSERT INTO nominees (name, category_id, group_id, photo, photo_v, years, roles, about) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [name(b.name), c.id, group.id, image, image ? Date.now() : 0, yearsOrNull(b.years), roleText(b.roles), note(b.about, 400)]);
+  },
+  async setNomineeProfile(b) {
+    const n = await find('nominees', b.id);
+    await q('UPDATE nominees SET years = ?, roles = ?, about = ? WHERE id = ?', [yearsOrNull(b.years), roleText(b.roles), note(b.about, 400), n.id]);
   },
   async setNomineeName(b) {
     const n = await find('nominees', b.id);

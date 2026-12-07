@@ -47,7 +47,7 @@ Location works the same way: the event default applies to every category, and a 
 
 ## Public pages
 - `/` welcome: title, message, date and place, countdown, categories, nominees, how to vote
-- `/nominees`: filter by category, search, vote from a nominee card
+- `/nominees`: filter by category, search, vote from a nominee card. A nominee can also show years of service, responsibilities (one per line, shown as a list) and a short note.
 - `/ranking`: podium and list, only when published. A private category keeps its ranking private, and hides its nominees, unless that category publishes them. Voting still requires the code.
 
 Set these under Admin > Event > Welcome page: message, date and place, closing time, banner picture, and **Publish the ranking**.

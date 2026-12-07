@@ -29,7 +29,7 @@ main { flex: 1 0 auto; }
 .jury-scores span { border: 1px solid #4a2229; border-radius: 999px; padding: .1rem .55rem; color: #c9a9a4; background: #2a0d12; }
 .jury-scores b { color: #fbf1ee; }
 code.code { color: var(--accent); letter-spacing: 3px; font-weight: 700; font-size: 1.1rem; }
-.pick { cursor: pointer; }
+.pick label, .pick input { cursor: pointer; }
 .pick:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .rate-in { width: 80px; }
 .preview { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
