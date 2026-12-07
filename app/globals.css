@@ -18,6 +18,16 @@ main { flex: 1 0 auto; }
 .avatar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; object-fit: cover; flex: none;
   font: 700 20px Georgia, serif; color: #fff; background: linear-gradient(135deg, hsl(var(--h) 60% 40%), hsl(calc(var(--h) + 50) 60% 25%)); }
 .list-group-item .avatar { width: 44px; height: 44px; font-size: 15px; }
+.jury-votes { display: grid; gap: .55rem; margin-top: .75rem; }
+.jury-ballot { padding: .6rem .7rem; border-radius: 10px; background: #1a0508; border: 1px solid #4a2229; }
+.jury-cat { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin-bottom: .35rem; }
+.jury-pick + .jury-pick { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid #4a2229; }
+.jury-who { display: flex; align-items: baseline; flex-wrap: wrap; gap: .15rem .5rem; }
+.jury-who small { color: #c9a9a4; }
+.jury-total { margin-left: auto; color: var(--accent); font-variant-numeric: tabular-nums; } .jury-total small { font-weight: 500; }
+.jury-scores { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
+.jury-scores span { border: 1px solid #4a2229; border-radius: 999px; padding: .1rem .55rem; color: #c9a9a4; background: #2a0d12; }
+.jury-scores b { color: #fbf1ee; }
 code.code { color: var(--accent); letter-spacing: 3px; font-weight: 700; font-size: 1.1rem; }
 .pick { cursor: pointer; }
 .pick:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

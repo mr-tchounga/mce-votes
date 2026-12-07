@@ -64,16 +64,24 @@ function VoterList({ jury, onExpired }) {
               <div><strong>{v.first_name} {v.last_name}</strong><br /><small className="text-secondary">{v.phone} · {v.group_name}</small></div>
               <span className="badge text-bg-secondary">{v.cats}/{data.categories} {t('cat')}</span>
             </div>
-            {jury && v.ballots?.map((b) => (
-              <div className="mt-2 small" key={b.category_id}>
-                <div className="fw-semibold">{b.category}</div>
-                {b.picks.map((p) => (
-                  <div className="text-secondary" key={p.nominee}>
-                    {p.nominee}{p.group_name ? ` · ${p.group_name}` : ''}
-                    {p.scores?.map((s) => ` · ${s.criterion} ${s.score}/${s.max}`).join('')}
-                    {p.total != null ? ` (${p.total}/100)` : ''}
+            {jury && !!v.ballots?.length && (
+              <div className="jury-votes">
+                {v.ballots.map((b) => (
+                  <div className="jury-ballot" key={b.category_id}>
+                    <div className="jury-cat">{b.category}</div>
+                    {b.picks.map((p) => (
+                      <div className="jury-pick" key={p.nominee}>
+                        <div className="jury-who">
+                          <strong>{p.nominee}</strong>
+                          {p.group_name && <small>{p.group_name}</small>}
+                          {p.total != null && <b className="jury-total">{p.total}<small>/100</small></b>}
+                        </div>
+                        {!!p.scores?.length && <div className="jury-scores">
+                          {p.scores.map((s) => <span key={s.criterion}>{s.criterion} <b>{s.score}</b>/{s.max}</span>)}
+                        </div>}
+                      </div>))}
                   </div>))}
-              </div>))}
+              </div>)}
           </li>))}
         {!data.voters.length && <li className="list-group-item text-secondary">{t('none_voters')}</li>}
       </ul>

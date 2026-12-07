@@ -56,6 +56,16 @@
 .stats dd { margin: 0; font: 2.2rem/1.1 var(--display); color: var(--gold); }
 .stats dt { font-weight: 400; color: var(--rose); }
 .block { padding: 3rem 0 0; } .block h2 { margin-bottom: 1.25rem; }
+.how { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.how li { min-width: 0; }
+.how-card { display: grid; grid-template-columns: auto 1fr; column-gap: .9rem; align-content: start; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(165deg, #3a0d17, #220a0f); }
+.how-n { grid-row: 1 / span 2; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 999px; border: 1px solid rgba(226,176,74,.55); color: var(--gold); font: 1.2rem/1 var(--display); }
+.how-card h3 { margin: .15rem 0 0; font-size: 1.15rem; } .how-card p { margin: .2rem 0 0; color: var(--rose); }
+@media (min-width: 768px) {
+  .how { grid-template-columns: repeat(3, 1fr); }
+  .how-card { grid-template-columns: 1fr; min-height: 100%; }
+  .how-n { grid-row: auto; margin-bottom: .65rem; }
+}
 .block-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; } .block-head a { color: var(--gold); }
 .reveal { opacity: 0; transform: translateY(24px); transition: opacity .6s var(--ease), transform .6s var(--ease); height: 100%; }
 .reveal.in { opacity: 1; transform: none; }

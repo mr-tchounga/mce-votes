@@ -66,7 +66,14 @@ export default function Welcome() {
         <section className="block">
           <Reveal><h2>{t('how')}</h2></Reveal>
           <ol className="how">
-            {[1, 2, 3].map((i) => <li key={i}><Reveal delay={(i - 1) * 120}><h3>{t(`how${i}`)}</h3><p>{t(`how${i}d`)}</p></Reveal></li>)}
+            {[1, 2, 3].map((i) => (
+              <li key={i}>
+                <Reveal className="how-card" delay={(i - 1) * 120}>
+                  <span className="how-n" aria-hidden="true">{i}</span>
+                  <h3>{t(`how${i}`)}</h3>
+                  <p>{t(`how${i}d`)}</p>
+                </Reveal>
+              </li>))}
           </ol>
         </section>
       </div>
