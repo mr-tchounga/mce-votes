@@ -1,11 +1,13 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client';
 import { useI18n } from '@/components/I18n';
 import { Alert, CodeForm, Loading } from '@/components/ui';
 
 export default function Access() {
   const { t } = useI18n();
+  const router = useRouter();
   const [user, setUser] = useState(undefined);
   const [error, setError] = useState('');
   const refresh = useCallback(() => api('/api/access').then((d) => setUser(d.user)).catch((e) => { setUser(null); setError(e.message); }), []);
@@ -15,7 +17,11 @@ export default function Access() {
     setError('');
     try { await api('/api/access', { code }); await refresh(); } catch (e) { setError(e.message); }
   }
-  async function logout() { await api('/api/access', undefined, 'DELETE'); setUser(null); }
+  async function logout() {
+    await api('/api/access', undefined, 'DELETE');
+    setUser(null);
+    router.push('/');
+  }
 
   if (user === undefined) return <Loading />;
   if (!user) return <CodeForm title={t('access_t')} subtitle={t('access_s')} uppercase error={error} onSubmit={login} />;

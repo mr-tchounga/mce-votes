@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { api } from '@/lib/client';
 import { useI18n } from './I18n';
 import { Alert, CodeForm, Loading } from './ui';
@@ -16,6 +16,7 @@ const TABS = [['', 'event'], ['categories', 'categories'], ['groups', 'groups'],
 export default function AdminShell({ children }) {
   const { t } = useI18n();
   const path = usePathname();
+  const router = useRouter();
   const [data, setData] = useState(null);
   const [signedOut, setSignedOut] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -47,6 +48,7 @@ export default function AdminShell({ children }) {
   async function logout() {
     await api('/api/admin/session', undefined, 'DELETE');
     setData(null); setCodes({}); setSignedOut(true);
+    router.push('/');
   }
 
   if (signedOut) return <CodeForm title={t('admin_key')} type="password" error={notice?.message} onSubmit={login} />;
