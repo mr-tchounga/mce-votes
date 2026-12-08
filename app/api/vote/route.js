@@ -1,4 +1,5 @@
 import { route, body, limiter, Fail } from '@/lib/http';
+import { record } from '@/lib/audit';
 import { getDb, q, one } from '@/lib/db';
 import { isUnlocked } from '@/lib/auth';
 import { ballotItems, category, settings } from '@/lib/votes';
@@ -45,4 +46,5 @@ export const POST = route(async (req) => {
     if (/UNIQUE/i.test(e.message)) throw new Fail('dup', 409);
     throw e;
   }
+  await record('vote', { name: `${first} ${last}`, phone: short, category: c.name });
 });

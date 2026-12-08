@@ -1,5 +1,6 @@
 import { route, body, limiter, Fail } from '@/lib/http';
-import { adminKey, clearCookie, hmac, safeEqual, setCookie } from '@/lib/auth';
+import { record } from '@/lib/audit';
+import { adminKey, clearCookie, hmac, readCookie, safeEqual, setCookie } from '@/lib/auth';
 
 export const POST = route(async (req) => {
   const { key } = await body(req);
@@ -9,6 +10,12 @@ export const POST = route(async (req) => {
     throw new Fail('bad_code', 401);
   }
   await setCookie('mce_admin', { k: hmac(`admin:${adminKey()}`) });
+  await record('admin');
 });
 
-export const DELETE = route(async () => { await clearCookie('mce_admin'); });
+export const DELETE = route(async () => {
+  const session = await readCookie('mce_admin');
+  const signedIn = !!session && session.k === hmac(`admin:${adminKey()}`);
+  await clearCookie('mce_admin');
+  if (signedIn) await record('admin', { action: 'out' });
+});

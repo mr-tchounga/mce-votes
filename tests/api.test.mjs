@@ -36,6 +36,7 @@ try {
   check('admin data needs sign-in', (await admin('/api/admin')).status === 401);
   check('wrong admin key refused', (await admin('/api/admin/session', { key: 'nope' })).status === 401);
   check('admin signs in', (await admin('/api/admin/session', { key: 'test-admin-key' })).status === 200);
+  check('admin login is recorded', (await admin('/api/admin/access')).entries.some((e) => e.kind === 'admin' && e.action === 'in'));
 
   await act('addGroup', { name: 'Paroisse A' });
   await act('addGroup', { name: 'Paroisse B' });
@@ -72,6 +73,8 @@ try {
   check('location required', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]], lat: undefined }))).error === 'geo_required');
   check('bad phone refused', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]], phone: '123' }))).error === 'bad_phone');
   check('single vote saved', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[0]] }))).status === 200);
+  check('a successful vote is recorded', (await admin('/api/admin/access')).entries.some((e) => e.kind === 'vote'
+    && e.name === 'Jean Test' && e.phone === '699000001' && e.category === 'Single'));
   check('same number (+237 form) refused', (await voter('/api/vote', ballot(single, { nominees: [noms(single)[1]], phone: '+237 699 000 001' }))).error === 'dup');
   const jeanVote = (await admin('/api/admin/results?q=699000001')).latest.find((b) => b.category === 'Single');
   check('admin can delete a vote so the number can vote again', jeanVote && (await act('removeBallot', { id: jeanVote.id })).ok === true
@@ -201,6 +204,7 @@ try {
   const chief = client('10.0.0.3');
   check('voter list needs a code', (await chief('/api/access/voters')).status === 401);
   check('representative signs in', (await chief('/api/access', { code })).status === 200);
+  check('representative login is recorded with the name from the code', (await admin('/api/admin/access')).entries.some((e) => e.kind === 'chief' && e.action === 'in' && e.name === 'Chief'));
   const list = await chief('/api/access/voters');
   check('sees all groups', list.total === 3 && new Set(list.voters.map((v) => v.group_id)).size === 2);
   check('representative never sees choices or location', !/nominee|"lat"|score|ballot/.test(JSON.stringify(list.voters)));
@@ -208,6 +212,10 @@ try {
   const { code: juryCode } = await act('personCode', { id: juryId });
   const judge = client('10.0.0.4');
   check('jury signs in', (await judge('/api/access', { code: juryCode })).status === 200);
+  check('jury login is recorded with the name from the code', (await admin('/api/admin/access')).entries.some((e) => e.kind === 'jury' && e.action === 'in' && e.name === 'Judge'));
+  check('jury sign-out is recorded', (await judge('/api/access', undefined, 'DELETE')).status === 200
+    && (await admin('/api/admin/access')).entries.some((e) => e.kind === 'jury' && e.action === 'out' && e.name === 'Judge'));
+  check('jury can sign back in after signing out', (await judge('/api/access', { code: juryCode })).status === 200);
   const seen = await judge('/api/access/voters');
   const jean = seen.voters.find((v) => v.phone === '699000001');
   const ratingPick = jean.ballots.find((b) => b.category === 'Rating').picks.find((p) => p.nominee === 'Rating X');
@@ -282,6 +290,9 @@ try {
   check('the voting switch overrides the schedule', !paused.scheduled && !paused.accepting && (await timeVoter('/api/vote', timedBallot)).error === 'closed');
   check('admin can clear both dates', (await act('saveEvent', { ...eventConfig, starts_at: null, ends_at: null })).ok === true
     && (await timeVoter('/api/public')).settings.accepting);
+  check('admin sign-out is recorded', (await admin('/api/admin/session', undefined, 'DELETE')).status === 200
+    && (await admin('/api/admin/session', { key: 'test-admin-key' })).status === 200
+    && (await admin('/api/admin/access')).entries.some((e) => e.kind === 'admin' && e.action === 'out'));
 
   const guesser = client('10.0.0.9');
   let last;

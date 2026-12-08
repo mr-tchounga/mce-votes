@@ -10,7 +10,7 @@ const Context = createContext(null);
 /** { data, run(action, payload), remove(type, id), codes, saveCode } */
 export const useAdmin = () => useContext(Context);
 
-const TABS = [['', 'event'], ['categories', 'categories'], ['groups', 'groups'], ['nominees', 'nominees'], ['chiefs', 'chiefs'], ['jury', 'jury_t'], ['results', 'results']];
+const TABS = [['', 'event'], ['categories', 'categories'], ['groups', 'groups'], ['nominees', 'nominees'], ['chiefs', 'chiefs'], ['jury', 'jury_t'], ['results', 'results'], ['access', 'access_log']];
 
 /** Sign-in gate, tab menu and shared data for every /admin page. */
 export default function AdminShell({ children }) {
