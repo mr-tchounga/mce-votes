@@ -1,6 +1,6 @@
-import { route, json } from '@/lib/http';
+import { route, json, body, Fail } from '@/lib/http';
 import { q, one } from '@/lib/db';
-import { requireAdmin } from '@/lib/auth';
+import { adminKey, requireAdmin, safeEqual } from '@/lib/auth';
 
 export const GET = route(async (req) => {
   await requireAdmin();
@@ -26,4 +26,13 @@ export const GET = route(async (req) => {
     ),
     ...(await one('SELECT COUNT(*) AS total FROM access_logs')),
   });
+});
+
+/** Clears the access log after the administrator key is confirmed again. */
+export const DELETE = route(async (req) => {
+  await requireAdmin();
+  const { key } = await body(req);
+  if (!safeEqual(adminKey(), String(key ?? ''))) throw new Fail('bad_code', 401);
+  await q('DELETE FROM access_logs');
+  return json({ ok: true });
 });

@@ -69,6 +69,8 @@
  "audit_access": ":name (:role) s’est connecté",
  "audit_access_out": ":name (:role) s’est déconnecté",
  "audit_vote": ":name · :phone → :category",
+ "clear_audit": "Vider le journal",
+ "clear_audit_confirm": "Cela supprime définitivement toutes les entrées du journal d’accès. Entrez la clé administrateur pour confirmer.",
 
  "add": "Ajouter",
  "gen": "Générer le code",

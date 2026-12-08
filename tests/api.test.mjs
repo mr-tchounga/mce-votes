@@ -296,6 +296,10 @@ try {
   check('admin sign-out is recorded', (await admin('/api/admin/session', undefined, 'DELETE')).status === 200
     && (await admin('/api/admin/session', { key: 'test-admin-key' })).status === 200
     && (await admin('/api/admin/access')).entries.some((e) => e.kind === 'admin' && e.action === 'out'));
+  check('clearing the access log needs the administrator key', (await admin('/api/admin/access', { key: 'nope' }, 'DELETE')).status === 401
+    && (await admin('/api/admin/access')).total > 0);
+  check('admin can clear the access log with the key', (await admin('/api/admin/access', { key: 'test-admin-key' }, 'DELETE')).ok === true
+    && (await admin('/api/admin/access')).total === 0);
 
   const guesser = client('10.0.0.9');
   let last;

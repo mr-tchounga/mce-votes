@@ -52,6 +52,18 @@ docker compose stop app &&
   docker compose up -d --no-deps --force-recreate app
 ```
 
+## Replace the database
+
+Stop the app first so it drops the open connection, put the new `data/votes.db` in place, then recreate only the app container. A plain `restart` can keep the old file handle.
+
+```bash
+docker compose stop app
+# copy or move the replacement into data/votes.db
+docker compose up -d --no-deps --force-recreate app
+```
+
+Clear `.next/.mce-build-complete` only when app code also changed and you need a rebuild.
+
 Check that the new container actually runs the script, then follow the startup log:
 
 ```bash

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/client';
 import { useAdmin } from '@/components/Admin';
 import { useI18n } from '@/components/I18n';
-import { Loading } from '@/components/ui';
+import { Alert, Loading } from '@/components/ui';
 
 function when(ms, lang) {
   return new Date(ms).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' });
@@ -22,6 +22,10 @@ export default function AccessLog() {
   const [data, setData] = useState(null);
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [key, setKey] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const ticket = useRef(0);
   const load = useCallback((q, everything) => {
     const params = new URLSearchParams();
@@ -35,11 +39,50 @@ export default function AccessLog() {
   }, [fail]);
   useEffect(() => { load(query.trim(), all); }, [load, query, all]);
 
+  function cancelClear() {
+    setClearing(false);
+    setKey('');
+    setError('');
+  }
+  async function clearLogs(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/admin/access', { key }, 'DELETE');
+      cancelClear();
+      setAll(false);
+      await load(query.trim(), false);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!data) return <Loading />;
   return (
     <>
-      <h1 className="h4">{t('access_log')}</h1>
+      <div className="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <h1 className="h4 mb-0">{t('access_log')}</h1>
+        {!!data.total && !clearing && (
+          <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => setClearing(true)}>{t('clear_audit')}</button>
+        )}
+      </div>
       <p className="text-secondary">{t('audit_totals', { n: data.total })}</p>
+      {clearing && (
+        <form className="card card-body mb-3" onSubmit={clearLogs}>
+          <p className="mb-2">{t('clear_audit_confirm')}</p>
+          <Alert message={error} />
+          <label className="form-label" htmlFor="audit-key">{t('admin_key')}</label>
+          <div className="d-flex flex-wrap gap-2">
+            <input className="form-control" style={{ maxWidth: 280 }} id="audit-key" type="password" autoComplete="off" required
+              value={key} onChange={(e) => setKey(e.target.value)} disabled={busy} />
+            <button type="submit" className="btn btn-danger" disabled={busy || !key}>{t('clear_audit')}</button>
+            <button type="button" className="btn btn-outline-secondary" onClick={cancelClear} disabled={busy}>{t('cancel')}</button>
+          </div>
+        </form>
+      )}
       <input className="form-control mb-3" type="search" placeholder={t('find_audit')} aria-label={t('find_audit')} value={query} onChange={(e) => setQuery(e.target.value)} />
       <ul className="list-group">
         {data.entries.map((entry) => (

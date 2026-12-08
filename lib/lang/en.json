@@ -69,6 +69,8 @@
  "audit_access": ":name (:role) signed in",
  "audit_access_out": ":name (:role) signed out",
  "audit_vote": ":name · :phone → :category",
+ "clear_audit": "Clear log",
+ "clear_audit_confirm": "This permanently deletes every access-log entry. Enter the administrator key to confirm.",
 
  "add": "Add",
  "gen": "Generate code",
