@@ -50,7 +50,8 @@ Location works the same way: the event default applies to every category, and a 
 - `/nominees`: filter by category, search, vote from a nominee card. A nominee can also show years of service, responsibilities (one per line, shown as a list) and a short note.
 - `/ranking`: podium and list, only when published. A private category keeps its ranking private, and hides its nominees, unless that category publishes them. Voting still requires the code.
 
-Set these under Admin > Event > Welcome page: message, date and place, closing time, banner picture, and **Publish the ranking**.
+Set the optional opening and closing times under Admin > Event. Times use the administrator’s local time zone. Leave the opening time blank to start as soon as voting is enabled, or set a date to start automatically and show a countdown. The voting switch can pause voting regardless of the schedule.
+Under Welcome page, set the message, date and place, banner picture, and **Publish the ranking**.
 The ranking is off by default. It shows positions and percentages (never vote counts) from the first vote in a category.
 
 ## Not included

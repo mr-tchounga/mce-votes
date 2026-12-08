@@ -234,10 +234,31 @@ try {
   const home = await voter('/api/public');
   check('welcome data: private nominees withheld, no codes', home.settings.tagline === 'Hello' && !home.nominees.some((n) => n.category_id === secret.id) && !JSON.stringify(home).includes('access_code'));
   check('public nominees show their parish or district', home.nominees.length > 0 && home.nominees.every((n) => n.group_name === 'Paroisse A'));
-  await act('saveEvent', { ...d.settings, ends_at: Date.now() - 1000 });
-  check('voting closes at the closing time', (await voter('/api/vote', ballot(single, { phone: '655000999', nominees: [noms(single)[0]] }))).error === 'closed');
-  await act('saveEvent', { ...d.settings, is_open: false, ends_at: null });
-  check('closed voting refused', (await voter('/api/vote', ballot(single, { phone: '655000003', nominees: [noms(single)[0]] }))).error === 'closed');
+  const { starts_at, ...eventConfig } = (await admin('/api/admin')).settings;
+  check('voting can open immediately without a start date', starts_at === null && home.settings.accepting && !home.settings.scheduled);
+  const now = Date.now(), future = now + 60_000, end = now + 120_000;
+  check('admin can schedule an opening and closing date', (await act('saveEvent', { ...eventConfig, starts_at: future, ends_at: end })).ok === true);
+  const timeVoter = client('10.0.0.10');
+  const timedBallot = ballot(single, { phone: '655000999', nominees: [noms(single)[0]] });
+  const info = (await timeVoter('/api/public')).settings;
+  check('voters can see the upcoming opening date', info.starts_at === future && info.scheduled && !info.accepting);
+  check('ballot form is unavailable before the opening date', (await timeVoter(`/api/ballot/${single.id}`)).error === 'not_started');
+  const early = await timeVoter('/api/vote', timedBallot);
+  check('voting before the opening is refused by the server', early.status === 403 && early.error === 'not_started');
+  check('the opening date must precede the closing date', (await act('saveEvent', { ...eventConfig, starts_at: future, ends_at: future })).error === 'voting_dates_order');
+  check('a malformed opening date is rejected', (await act('saveEvent', { ...eventConfig, starts_at: 'yesterday' })).error === 'invalid');
+  check('omitting the opening date in an update preserves it', (await act('saveEvent', { ...eventConfig, ends_at: end })).ok === true
+    && (await admin('/api/admin')).settings.starts_at === future);
+  await act('saveEvent', { ...eventConfig, starts_at: now - 60_000, ends_at: end });
+  check('voting and the ballot form are available during the scheduled window', (await timeVoter(`/api/ballot/${single.id}`)).status === 200
+    && (await timeVoter('/api/vote', timedBallot)).status === 200);
+  await act('saveEvent', { ...eventConfig, starts_at: now - 60_000, ends_at: now - 1000 });
+  check('voting closes at the closing time', (await timeVoter('/api/vote', timedBallot)).error === 'closed');
+  await act('saveEvent', { ...eventConfig, is_open: false, starts_at: future, ends_at: end });
+  const paused = (await timeVoter('/api/public')).settings;
+  check('the voting switch overrides the schedule', !paused.scheduled && !paused.accepting && (await timeVoter('/api/vote', timedBallot)).error === 'closed');
+  check('admin can clear both dates', (await act('saveEvent', { ...eventConfig, starts_at: null, ends_at: null })).ok === true
+    && (await timeVoter('/api/public')).settings.accepting);
 
   const guesser = client('10.0.0.9');
   let last;

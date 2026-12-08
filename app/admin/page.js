@@ -7,7 +7,12 @@ import ModeSelect from '@/components/ModeSelect';
 import { EditBar } from '@/components/ui';
 
 /** Epoch milliseconds to the value a datetime-local input expects, in this browser's time zone. */
-const toLocal = (ms) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
+const toLocal = (ms) => {
+  if (ms == null) return '';
+  const date = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
 
 export default function Event() {
   const { t } = useI18n();
@@ -16,6 +21,7 @@ export default function Event() {
   const [editing, setEditing] = useState(false);
   const shown = editing ? form : data.settings;
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const setDate = (key) => (e) => setForm({ ...form, [key]: e.target.value ? new Date(e.target.value).getTime() : null });
   async function save(e) {
     e.preventDefault();
     if (await run('saveEvent', form)) setEditing(false);
@@ -45,15 +51,17 @@ export default function Event() {
         <input className="form-check-input" type="checkbox" id="open" checked={!!shown.is_open} onChange={(e) => setForm({ ...form, is_open: e.target.checked })} />
         <label className="form-check-label" htmlFor="open">{t('voting_open')}</label>
       </div>
+      <label className="form-label" htmlFor="starts">{t('starts_at')}</label>
+      <input className="form-control mb-1" id="starts" type="datetime-local" value={toLocal(shown.starts_at)} onChange={setDate('starts')} />
+      <div className="form-text mb-3">{t('starts_help')}</div>
+      <label className="form-label" htmlFor="ends">{t('ends_at')}</label>
+      <input className="form-control mb-1" id="ends" type="datetime-local" value={toLocal(shown.ends_at)} onChange={setDate('ends')} />
+      <div className="form-text mb-3">{t('ends_help')}</div>
       <h2 className="h6 border-top pt-3">{t('welcome_page')}</h2>
       <label className="form-label" htmlFor="tagline">{t('tagline')}</label>
       <textarea className="form-control mb-3" id="tagline" rows="2" maxLength={240} placeholder={t('hero_default')} value={shown.tagline || ''} onChange={set('tagline')} />
       <label className="form-label" htmlFor="info">{t('event_info')}</label>
       <input className="form-control mb-3" id="info" maxLength={160} placeholder={t('event_info_ph')} value={shown.event_info || ''} onChange={set('event_info')} />
-      <label className="form-label" htmlFor="ends">{t('ends_at')}</label>
-      <input className="form-control mb-1" id="ends" type="datetime-local" value={toLocal(shown.ends_at)}
-        onChange={(e) => setForm({ ...form, ends_at: e.target.value ? new Date(e.target.value).getTime() : null })} />
-      <div className="form-text mb-3">{t('ends_help')}</div>
       <label className="form-label" htmlFor="banner">{t('banner')}</label>
       <div className="d-flex gap-2 mb-3">
         <input className="form-control" id="banner" type="file" accept="image/*" onChange={async (e) => {

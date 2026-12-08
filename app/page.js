@@ -20,8 +20,10 @@ export default function Welcome() {
           <h1>{settings.title}</h1>
           <p className="hero-tagline">{settings.tagline || t('hero_default')}</p>
           {settings.event_info && <p className="hero-info">{settings.event_info}</p>}
-          {!settings.accepting ? <p className="hero-status">{t('closed')}</p>
-            : settings.ends_at ? <Countdown until={settings.ends_at} /> : <p className="hero-status">{t('voting_is_open')}</p>}
+          {settings.scheduled ? <Countdown key="opening" until={settings.starts_at} checkedAt={settings.checked_at} opening />
+            : !settings.accepting ? <p className="hero-status">{t('closed')}</p>
+            : settings.ends_at != null ? <Countdown key="closing" until={settings.ends_at} checkedAt={settings.checked_at} />
+            : <p className="hero-status">{t('voting_is_open')}</p>}
           <div className="hero-actions">
             {settings.accepting && <Link href="/nominees" className="btn btn-lg btn-warning">{t('vote_now')}</Link>}
             <Link href={settings.show_ranking ? '/ranking' : '/nominees'} className="btn btn-lg btn-outline-light">{t(settings.show_ranking ? 'ranking' : 'see_nominees')}</Link>

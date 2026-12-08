@@ -23,7 +23,7 @@ export default function Nominees() {
   return (
     <>
       <h1 className="page-title">{t('nominees')}</h1>
-      {!settings.accepting && <div className="alert alert-warning">{t('closed')}</div>}
+      {!settings.accepting && <div className="alert alert-warning">{t(settings.scheduled ? 'not_started' : 'closed')}</div>}
       <input className="form-control search" type="search" placeholder={t('find')} aria-label={t('find')} value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="chips">
         <button aria-pressed={!filter} onClick={() => pick(0)}>{t('all')}</button>

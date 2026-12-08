@@ -5,10 +5,32 @@ import { api } from '@/lib/client';
 import { useI18n } from './I18n';
 import { Avatar } from './ui';
 
-/** Loads /api/public once. Returns [data, errorKey]. */
+/** Loads public data and refreshes it when the scheduled voting window changes. */
 export function usePublic() {
   const [state, setState] = useState([null, '']);
-  useEffect(() => { api('/api/public').then((d) => setState([d, ''])).catch((e) => setState([null, e.message])); }, []);
+  useEffect(() => {
+    let active = true;
+    let timer;
+    async function load(refresh = false) {
+      try {
+        const data = await api('/api/public');
+        if (!active) return;
+        setState([data, '']);
+        const { scheduled, accepting, starts_at, ends_at, checked_at } = data.settings;
+        const next = scheduled ? starts_at : accepting ? ends_at : null;
+        if (next != null) {
+          // Use the server's clock and cap the delay at the browser's timer limit.
+          timer = setTimeout(() => load(true), Math.min(2147483647, Math.max(100, next - checked_at)));
+        }
+      } catch (e) {
+        if (!active) return;
+        if (refresh) timer = setTimeout(() => load(true), 5000);
+        else setState([null, e.message]);
+      }
+    }
+    load();
+    return () => { active = false; clearTimeout(timer); };
+  }, []);
   return state;
 }
 
@@ -25,16 +47,21 @@ export function Reveal({ children, className = '', delay = 0 }) {
   return <div ref={ref} className={`reveal ${seen ? 'in' : ''} ${className}`} style={{ transitionDelay: `${delay}ms` }}>{children}</div>;
 }
 
-export function Countdown({ until }) {
+export function Countdown({ until, checkedAt, opening = false }) {
   const { t } = useI18n();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
-  const left = Math.max(0, Math.floor((until - now) / 1000));
-  if (!left) return <p className="hero-status">{t('closed')}</p>;
+  const [left, setLeft] = useState(() => Math.max(0, Math.ceil((until - checkedAt) / 1000)));
+  useEffect(() => {
+    const deadline = Date.now() + until - checkedAt;
+    const tick = () => setLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [until, checkedAt]);
+  if (!left) return <p className="hero-status">{t(opening ? 'not_started' : 'closed')}</p>;
   const parts = [[Math.floor(left / 86400), 'days'], [Math.floor(left / 3600) % 24, 'hours'], [Math.floor(left / 60) % 60, 'minutes'], [left % 60, 'seconds']];
   return (
     <div className="countdown">
-      <p className="mb-2">{t('closes_in')}</p>
+      <p className="mb-2">{t(opening ? 'opens_in' : 'closes_in')}</p>
       <div role="timer">
         {parts.map(([value, label]) => (
           <span className="count" key={label}><b key={value}>{String(value).padStart(2, '0')}</b><small>{t(label)}</small></span>))}

@@ -7,7 +7,8 @@ export const POST = route(async (req) => {
   const b = await body(req);
   const limit = await limiter('vote', 20);
   await limit.hit();
-  if (!(await settings()).accepting) throw new Fail('closed', 403);
+  const cfg = await settings();
+  if (!cfg.accepting) throw new Fail(cfg.scheduled ? 'not_started' : 'closed', 403);
 
   const c = await category(b.category_id);
   if (!c || !c.ready || !(await isUnlocked(c))) throw new Fail('not_ready', 403);

@@ -55,7 +55,13 @@ export default function Ballot({ params }) {
   const [locating, setLocating] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const load = useCallback(() => api(`/api/ballot/${id}`).then(setData).catch((e) => setLoadError(e.message)), [id]);
+  const load = useCallback(() => api(`/api/ballot/${id}`).then((ballot) => {
+    setLoadError('');
+    setData(ballot);
+  }).catch((e) => {
+    setLoadError(e.message);
+    if (e.message === 'not_started') setData(null);
+  }), [id]);
   useEffect(() => { load(); }, [load]);
   // Arriving from a nominee card (?n=12): tick that nominee, or open their rating card.
   const loaded = !!data?.nominees;
@@ -111,7 +117,7 @@ export default function Ballot({ params }) {
         setErrorParams({});
         setInvalid([]);
         // The setup may have changed since the page loaded.
-        if (['bad_selection', 'bad_scores', 'not_ready', 'closed'].includes(e.message)) load();
+        if (['bad_selection', 'bad_scores', 'not_ready', 'not_started', 'closed'].includes(e.message)) load();
       }
     }
     setSending(false);
@@ -123,7 +129,9 @@ export default function Ballot({ params }) {
   }
 
   const back = <Link href="/nominees">{t('back')}</Link>;
-  if (!data) return loadError ? <>{back}<div className="mt-3"><Alert message={loadError} /></div></> : <Loading />;
+  if (!data) return loadError ? <>{back}<div className="mt-3"><Alert message={loadError} />
+    {loadError === 'not_started' && <button className="btn btn-outline-warning" type="button" onClick={load}>{t('retry')}</button>}
+  </div></> : <Loading />;
   if (data.locked) return <>{back}<CodeForm title={`🔒 ${data.category.name}`} subtitle={t('unlock_s')} uppercase error={error} onSubmit={unlock} /></>;
 
   const { category, nominees, criteria, groups, settings } = data;

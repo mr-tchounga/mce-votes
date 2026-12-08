@@ -29,6 +29,14 @@ const yearsOrNull = (v) => {
 const roleText = (v) => String(v ?? '').split(/\r?\n/)
   .map((s) => s.replace(/^\s*[-•–—]\s*/, '').trim()).filter(Boolean).slice(0, 12).map((s) => s.slice(0, 120)).join('\n');
 const note = (v, max) => String(v ?? '').trim().slice(0, max);
+const dateOrNull = (v, fallback) => {
+  if (v === undefined) return fallback;
+  if (v === null || v === '') return null;
+  if (typeof v !== 'number' && (typeof v !== 'string' || !v.trim())) throw new Fail('invalid');
+  const ms = Number(v);
+  if (!Number.isSafeInteger(ms) || Math.abs(ms) > 8.64e15) throw new Fail('invalid');
+  return ms;
+};
 const name = (v, max = 150) => {
   const s = String(v ?? '').trim();
   if (!s || s.length > max) throw new Fail('name_required');
@@ -90,11 +98,12 @@ const actions = {
       if (await one('SELECT 1 FROM ballots x JOIN categories c ON c.id = x.category_id WHERE c.locate IS NULL')) throw new Fail('locked_locate', 409);
     }
     const optional = (v, old, max) => (v === undefined ? old : String(v ?? '').trim().slice(0, max));
-    const ends = b.ends_at === undefined ? cfg.ends_at : b.ends_at ? Number(b.ends_at) : null;
-    if (ends !== null && !Number.isSafeInteger(ends)) throw new Fail('invalid');
+    const starts = dateOrNull(b.starts_at, cfg.starts_at);
+    const ends = dateOrNull(b.ends_at, cfg.ends_at);
+    if (starts != null && ends != null && starts >= ends) throw new Fail('voting_dates_order');
     const ranking = b.show_ranking === undefined ? cfg.show_ranking : b.show_ranking ? 1 : 0;
-    await q('UPDATE settings SET title = ?, level = ?, mode = ?, is_open = ?, locate = ?, tagline = ?, event_info = ?, ends_at = ?, show_ranking = ?',
-      [name(b.title), b.level, b.mode, b.is_open ? 1 : 0, locate, optional(b.tagline, cfg.tagline, 240), optional(b.event_info, cfg.event_info, 160), ends, ranking]);
+    await q('UPDATE settings SET title = ?, level = ?, mode = ?, is_open = ?, locate = ?, tagline = ?, event_info = ?, starts_at = ?, ends_at = ?, show_ranking = ?',
+      [name(b.title), b.level, b.mode, b.is_open ? 1 : 0, locate, optional(b.tagline, cfg.tagline, 240), optional(b.event_info, cfg.event_info, 160), starts, ends, ranking]);
   },
   async setBanner(b) {
     const image = b.photo ? photo(b.photo, 900000) : null;
