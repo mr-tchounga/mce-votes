@@ -8,7 +8,7 @@ export const GET = route(async () => {
   return json({
     settings: await settings(),
     categories: await categories(),
-    criteria: await q('SELECT * FROM criteria ORDER BY id'),
+    criteria: await q('SELECT * FROM criteria ORDER BY category_id, sort_order, id'),
     groups: await q('SELECT * FROM vote_groups ORDER BY name'),
     nominees: await q(`SELECT n.id, n.name, n.photo_v, n.category_id, n.group_id, n.years, n.roles, n.about, c.name AS category, g.name AS group_name
       FROM nominees n JOIN categories c ON c.id = n.category_id
@@ -139,8 +139,9 @@ const actions = {
     if (!Number.isInteger(score) || score < 1 || score > 100) throw new Fail('invalid');
     const label = name(b.name, 120);
     // The condition is part of the insert, so two quick submissions cannot push the total past 100.
-    const added = await q(`INSERT INTO criteria (category_id, name, score) SELECT ?, ?, ?
-      WHERE (SELECT COALESCE(SUM(score), 0) FROM criteria WHERE category_id = ?) + ? <= 100 RETURNING id`, [c.id, label, score, c.id, score]);
+    const added = await q(`INSERT INTO criteria (category_id, name, score, sort_order)
+      SELECT ?, ?, ?, COALESCE(MAX(sort_order), 0) + 1 FROM criteria WHERE category_id = ?
+      HAVING COALESCE(SUM(score), 0) + ? <= 100 RETURNING id`, [c.id, label, score, c.id, score]);
     if (!added.length) throw new Fail('over100');
   },
   async setCriterion(b) {
@@ -153,6 +154,20 @@ const actions = {
       AND (SELECT COALESCE(SUM(score), 0) FROM criteria WHERE category_id = ? AND id != ?) + ? <= 100 RETURNING id`,
       [label, score, k.id, k.category_id, k.id, score]);
     if (!updated.length) throw new Fail('over100');
+  },
+  async reorderCriteria(b) {
+    const c = await find('categories', b.category_id);
+    const ids = b.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => !Number.isSafeInteger(id) || id < 1)
+      || new Set(ids).size !== ids.length) throw new Fail('invalid');
+    // Validate the entire category and update every position in one statement.
+    const updated = await q(`WITH new_order AS (SELECT value AS id, key + 1 AS position FROM json_each(?))
+      UPDATE criteria SET sort_order = (SELECT position FROM new_order WHERE id = criteria.id)
+      WHERE category_id = ?
+        AND (SELECT COUNT(*) FROM criteria WHERE category_id = ?) = ?
+        AND NOT EXISTS (SELECT id FROM criteria WHERE category_id = ? EXCEPT SELECT id FROM new_order)
+      RETURNING id`, [JSON.stringify(ids), c.id, c.id, ids.length, c.id]);
+    if (!updated.length) throw new Fail('criteria_order_changed', 409);
   },
   async addGroup(b) { await q('INSERT INTO vote_groups (name) VALUES (?)', [name(b.name)]); },
   async setGroup(b) {

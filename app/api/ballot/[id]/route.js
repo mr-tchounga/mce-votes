@@ -16,7 +16,7 @@ export const GET = route(async (_req, { params }) => {
     category: publicCategory(c),
     nominees: await q(`SELECT n.id, n.name, n.photo_v, n.years, n.roles, n.about, g.name AS group_name FROM nominees n
       LEFT JOIN vote_groups g ON g.id = n.group_id WHERE n.category_id = ? ORDER BY n.name`, [c.id]),
-    criteria: c.eff_mode === 'rating' ? await q('SELECT id, name, score FROM criteria WHERE category_id = ? ORDER BY id', [c.id]) : [],
+    criteria: c.eff_mode === 'rating' ? await q('SELECT id, name, score FROM criteria WHERE category_id = ? ORDER BY sort_order, id', [c.id]) : [],
     groups: await q('SELECT id, name FROM vote_groups ORDER BY name'),
   });
 });

@@ -131,6 +131,28 @@ try {
   check('criterion points cannot drop below a vote already cast', (await act('setCriterion', { id: k1.id, name: 'Ponctualité', score: 6 })).error === 'score_low');
   check('criterion points still cannot exceed 100', (await act('setCriterion', { id: k2.id, name: 'Rest', score: 94 })).error === 'over100');
   await act('setCriterion', { id: k1.id, name: 'Seven', score: 7 });
+  const reorder = (c, ids) => act('reorderCriteria', { category_id: c.id, ids });
+  const adminCriteria = async (c) => (await admin('/api/admin')).criteria.filter((k) => k.category_id === c.id);
+  check('criteria can be reordered after votes', (await reorder(rating, [k2.id, k1.id])).ok === true
+    && String((await adminCriteria(rating)).map((k) => k.id)) === String([k2.id, k1.id]));
+  const reorderedBallot = await voter(`/api/ballot/${rating.id}`);
+  check('the ballot follows the configured order with the same points', String(reorderedBallot.criteria.map((k) => `${k.id}:${k.score}`))
+    === String([`${k2.id}:93`, `${k1.id}:7`]));
+  await act('addCategory', { name: 'Ordering fixture', mode: 'rating' });
+  const fixture = (await admin('/api/admin')).categories.find((c) => c.name === 'Ordering fixture');
+  await act('addCriterion', { category_id: fixture.id, name: 'First', score: 20 });
+  await act('addCriterion', { category_id: fixture.id, name: 'Second', score: 30 });
+  const [first, second] = await adminCriteria(fixture);
+  check('invalid reorder requests leave order unchanged', (await reorder(rating, [k1.id, k1.id])).error === 'invalid'
+    && (await reorder(rating, [k1.id])).status === 409
+    && (await reorder(rating, [k1.id, first.id])).status === 409
+    && String((await adminCriteria(rating)).map((k) => k.id)) === String([k2.id, k1.id]));
+  await reorder(fixture, [second.id, first.id]);
+  check('a new criterion is appended after a custom order', (await act('addCriterion', { category_id: fixture.id, name: 'Third', score: 50 })).ok === true
+    && String((await adminCriteria(fixture)).map((k) => k.name)) === 'Second,First,Third');
+  await act('remove', { type: 'category', id: fixture.id });
+  const reorderedResults = await admin('/api/admin/results');
+  check('reordering preserves ranking totals', String(reorderedResults.categories.find((c) => c.id === rating.id).nominees.map((n) => n.value)) === String(values(rating)));
   const renamed = noms(single)[0];
   check('a nominee can be renamed', (await act('setNomineeName', { id: renamed, name: 'Single Renamed' })).ok === true
     && (await admin('/api/admin')).nominees.find((n) => n.id === renamed).name === 'Single Renamed');
@@ -192,6 +214,7 @@ try {
   check('jury sees selections', jean.ballots.some((b) => b.picks.some((p) => p.nominee === 'Single X'))
     && jean.ballots.some((b) => b.picks.map((p) => p.nominee).sort().join() === 'Multi X,Multi Y'));
   check('jury sees rating scores', ratingPick.total === 100 && ratingPick.scores.length === 2);
+  check('jury sees saved scores in the new criterion order', String(ratingPick.scores.map((s) => `${s.criterion}:${s.score}`)) === 'Rest:93,Seven:7');
   check('jury does not see location', !/"lat"/.test(JSON.stringify(seen.voters)));
   check('search and group filter', (await chief('/api/access/voters?q=677')).total === 1 && (await chief(`/api/access/voters?group=${g1.id}`)).total === 2);
   check('representative is not admin', (await chief('/api/admin')).status === 401 && (await chief('/api/admin/results')).status === 401);

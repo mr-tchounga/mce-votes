@@ -26,7 +26,7 @@ export const POST = route(async (req) => {
   }
 
   const nominees = (await q('SELECT id FROM nominees WHERE category_id = ?', [c.id])).map((n) => n.id);
-  const criteria = c.eff_mode === 'rating' ? await q('SELECT id, score FROM criteria WHERE category_id = ?', [c.id]) : [];
+  const criteria = c.eff_mode === 'rating' ? await q('SELECT id, score FROM criteria WHERE category_id = ? ORDER BY sort_order, id', [c.id]) : [];
   const { items, error } = ballotItems(c.eff_mode, nominees, criteria, b, c.eff_mode !== 'rating' || !!c.rate_all);
   if (error) throw new Fail(error);
 

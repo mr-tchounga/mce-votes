@@ -66,7 +66,7 @@ export const GET = route(async (req) => {
       LEFT JOIN vote_groups ng ON ng.id = n.group_id
       LEFT JOIN criteria k ON k.id = i.criterion_id
       WHERE ${match}
-      ORDER BY b.id, n.name, k.id`, voters.flatMap((v) => [v.phone, v.group_id]));
+      ORDER BY b.id, n.name, k.sort_order, k.id`, voters.flatMap((v) => [v.phone, v.group_id]));
     attachChoices(voters, rows);
   }
   return json({
