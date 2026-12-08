@@ -1,6 +1,6 @@
 # Deploy MCE Votes
 
-The vote app is not built into an image. Docker runs the project folder on the server with Node 22 from the `node:22-bookworm` image. The server's own Node is not used. Caddy is a separate image. It is the only published port.
+The vote app is not built into an image. Docker runs the project folder on the server with Node 22 from the `node:22-bookworm` image. The server's own Node is not used. Caddy is a separate image and exposes port 38474; the app's own port is published only on localhost.
 
 The site is served on port **38474**, so the address is `https://yourname.duckdns.org:38474`. Port 38472 stays free for family-tree. On this server, Apache already owns ports 80 and 443, so Caddy cannot take them. Apache proxies `https://mce-vote.duckdns.org/` to the app on `127.0.0.1:3000`. Let’s Encrypt checks the name through DuckDNS for the port-38474 address, and through Apache for the address with no port.
 
@@ -17,7 +17,7 @@ If the public IP changes, update it on the same DuckDNS page.
 
 ## On the server
 
-Install Docker Engine and the Compose plugin. Open TCP **38474** in the firewall. Copy this project to the server, for example `~/mce-votes`. Do not run `npm install` with the server's system Node. The first `docker compose up -d` installs dependencies and, if `.next` is missing, builds the app inside the Node 22 container. A `node_modules` folder copied from a Mac will not run; delete it and let the container install again. After you change the app, remove `.next` and run `docker compose up -d` again so it rebuilds.
+Install Docker Engine and the Compose plugin. Open TCP **38474** in the firewall. Copy the project source and lockfile to the server, for example `~/mce-votes`. Do not copy `.next` or `node_modules` from your machine. On first startup, the container installs dependencies with `npm ci` and builds the app with Node 22. Restarts reuse the build only if the previous build finished successfully and the required Next.js files are still present.
 
 Create `.env` next to `docker-compose.yml` (or copy `.env.example`):
 
@@ -42,9 +42,50 @@ The app also listens on `127.0.0.1:3000` on the host, which is what Apache proxi
 https://yourname.duckdns.org:38474
 ```
 
+## Deploy an update
+
+Update the project files on the server, including `docker-compose.yml`, `docker-entrypoint.sh`, and `package-lock.json`. Run these commands from the project directory. Only the app container is recreated; Caddy and `data/votes.db` are left untouched.
+
+```bash
+docker compose stop app &&
+  rm -f -- .next/.mce-build-complete &&
+  docker compose up -d --no-deps --force-recreate app
+```
+
+Check that the new container actually runs the script, then follow the startup log:
+
+```bash
+docker inspect --format '{{json .Config.Cmd}}' "$(docker compose ps -aq app)"
+tail -n 60 -f app.log
+```
+
+The command should be `["bash","./docker-entrypoint.sh"]`. If it still contains `bash -c` and an inline script, check the Compose file and any overrides on the server. `docker compose restart app` does not apply changes to the command. The new script logs `No complete Next.js build; clearing generated output` when it needs to rebuild; `app.log` also retains earlier runs.
+
+Once startup finishes, confirm the local upstream responds before testing the public URL:
+
+```bash
+curl -fsS -o /dev/null http://127.0.0.1:3000/api/public
+curl -fsS -o /dev/null "https://yourname.duckdns.org/api/public"
+```
+
 ## If it will not start
 
-- `app.log` says `next: not found`: the running container is an old one, started before dependencies existed. Copy this `docker-compose.yml` to the server, then `docker compose up -d --force-recreate`. The new container installs and builds with Node 22. Follow `app.log` until it says `Serving on 0.0.0.0:3000`.
+If a new timestamp appears in `app.log` before `Serving on 0.0.0.0:3000`, startup began again. Before recreating the app again, check whether it is still installing or building, or whether Docker stopped it:
+
+```bash
+app_id="$(docker compose ps -aq app)"
+docker inspect --format 'status={{.State.Status}} restarts={{.RestartCount}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "$app_id"
+docker compose top app
+docker events --since 30m --until "$(date -u +%FT%TZ)" \
+  --filter "container=$(docker inspect --format '{{.Name}}' "$app_id" | cut -c2-)" \
+  --filter event=die --filter event=kill --filter event=oom --filter event=restart
+```
+
+`npm ci` may be quiet while downloading dependencies. A running install or build needs to finish before the app can accept requests. Look for an `oom` event or an unexpected `die` event if startup keeps restarting without a build error in `app.log`.
+
+- `app.log` repeatedly says `ENOENT` for `.next/server/preview-props.json`: Next.js is trying to start with incomplete build output. Copy the updated `docker-compose.yml` and `docker-entrypoint.sh` to the server and follow **Deploy an update** above. If you only have the old deployment files, stop `app`, remove the generated `.next` directory, then run `docker compose up -d --no-deps app` to rebuild it.
+- The build fails prerendering `/` with `Cannot destructure property 'data'`: check that `app/page.js` is the public `Welcome` page. Copying `app/admin/page.js` into that location triggers this error because the admin page needs the `/admin` layout. Restore the public page from the repository before rebuilding.
+- `app.log` says `next: not found`: confirm the updated `docker-compose.yml`, `docker-entrypoint.sh` and `package-lock.json` are on the server, then follow **Deploy an update** and check `app.log` for installation or build errors.
 - `app.log` says `Bus error`: this machine cannot run Next's native compiler. Compose sets `NEXT_TEST_WASM=1` and builds with `next build --webpack`, which uses the WASM compiler instead.
 - `failed to bind host port 0.0.0.0:38474`: something else is already using that port. Family-tree uses 38472, so 38474 should be free.
 - The page does not load: the firewall or the home router is not forwarding TCP 38474, or DuckDNS still points at an old IP.
