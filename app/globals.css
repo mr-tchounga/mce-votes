@@ -28,6 +28,13 @@ main { flex: 1 0 auto; }
 .jury-scores { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
 .jury-scores span { border: 1px solid #4a2229; border-radius: 999px; padding: .1rem .55rem; color: #c9a9a4; background: #2a0d12; }
 .jury-scores b { color: #fbf1ee; }
+.session-toast {
+  position: fixed; z-index: 1080; left: 50%; bottom: max(1.25rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%); max-width: min(22rem, calc(100vw - 2rem));
+  padding: .85rem 1.1rem; border-radius: 12px; text-align: center;
+  background: #2a0d12; border: 1px solid var(--accent); color: #fbf1ee;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+}
 code.code { color: var(--accent); letter-spacing: 3px; font-weight: 700; font-size: 1.1rem; }
 .pick label, .pick input { cursor: pointer; }
 .pick:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

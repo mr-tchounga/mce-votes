@@ -167,6 +167,7 @@
  "too_many": "Trop de tentatives. Patientez un moment.",
  "locked_mode": "Non enregistré : cette catégorie a déjà des votes, son mode de vote ne peut plus changer.",
  "expired": "Session expirée. Reconnectez-vous.",
+ "session_expired": "Session expirée. Retour à l’accueil.",
  "invalid": "Vérifiez le formulaire.",
  "bad_photo": "Photo refusée.",
  "name_required": "Le nom est obligatoire.",

@@ -204,6 +204,9 @@ try {
   const chief = client('10.0.0.3');
   check('voter list needs a code', (await chief('/api/access/voters')).status === 401);
   check('representative signs in', (await chief('/api/access', { code })).status === 200);
+  const accessSession = await chief('/api/access');
+  check('access sessions expire in thirty minutes', accessSession.user?.expires_at > Date.now() + 25 * 60e3
+    && accessSession.user.expires_at <= Date.now() + 30 * 60e3 + 5000);
   check('representative login is recorded with the name from the code', (await admin('/api/admin/access')).entries.some((e) => e.kind === 'chief' && e.action === 'in' && e.name === 'Chief'));
   const list = await chief('/api/access/voters');
   check('sees all groups', list.total === 3 && new Set(list.voters.map((v) => v.group_id)).size === 2);

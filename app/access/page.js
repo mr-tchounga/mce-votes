@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/client';
 import { useI18n } from '@/components/I18n';
@@ -10,8 +10,27 @@ export default function Access() {
   const router = useRouter();
   const [user, setUser] = useState(undefined);
   const [error, setError] = useState('');
+  const [toast, setToast] = useState('');
+  const leaving = useRef(false);
   const refresh = useCallback(() => api('/api/access').then((d) => setUser(d.user)).catch((e) => { setUser(null); setError(e.message); }), []);
   useEffect(() => { refresh(); }, [refresh]);
+
+  const expireQuietly = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    // Do not DELETE: automatic expiry must not write a sign-out to the access log.
+    setUser(null);
+    setToast(t('session_expired'));
+    setTimeout(() => router.push('/'), 2200);
+  }, [router, t]);
+
+  useEffect(() => {
+    if (!user?.expires_at) return undefined;
+    const left = user.expires_at - Date.now();
+    if (left <= 0) { expireQuietly(); return undefined; }
+    const id = setTimeout(expireQuietly, left);
+    return () => clearTimeout(id);
+  }, [user?.expires_at, expireQuietly]);
 
   async function login(code) {
     setError('');
@@ -23,17 +42,24 @@ export default function Access() {
     router.push('/');
   }
 
-  if (user === undefined) return <Loading />;
-  if (!user) return <CodeForm title={t('access_t')} subtitle={t('access_s')} uppercase error={error} onSubmit={login} />;
   return (
     <>
-      <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
-        <div><h1 className="h4 mb-1">{t('voters_t')}</h1><span className="text-secondary">{user.name}</span>{' '}
-          <span className="badge text-bg-secondary">{t(user.role === 'jury' ? 'jury' : 'chief')}</span></div>
-        <button className="btn btn-sm btn-outline-secondary" onClick={logout}>{t('signout')}</button>
-      </div>
-      <p className="text-secondary mt-2">{t(user.role === 'jury' ? 'jury_choices' : 'hidden')}</p>
-      <VoterList jury={user.role === 'jury'} onExpired={() => { setUser(null); setError('expired'); }} />
+      {toast && (
+        <div className="session-toast" role="status" aria-live="polite">{toast}</div>
+      )}
+      {user === undefined ? <Loading />
+        : !user ? <CodeForm title={t('access_t')} subtitle={t('access_s')} uppercase error={error} onSubmit={login} />
+        : (
+          <>
+            <div className="d-flex justify-content-between align-items-start flex-wrap gap-2">
+              <div><h1 className="h4 mb-1">{t('voters_t')}</h1><span className="text-secondary">{user.name}</span>{' '}
+                <span className="badge text-bg-secondary">{t(user.role === 'jury' ? 'jury' : 'chief')}</span></div>
+              <button className="btn btn-sm btn-outline-secondary" onClick={logout}>{t('signout')}</button>
+            </div>
+            <p className="text-secondary mt-2">{t(user.role === 'jury' ? 'jury_choices' : 'hidden')}</p>
+            <VoterList jury={user.role === 'jury'} onExpired={expireQuietly} />
+          </>
+        )}
     </>
   );
 }
@@ -82,9 +108,11 @@ function VoterList({ jury, onExpired }) {
                           {p.group_name && <small>{p.group_name}</small>}
                           {p.total != null && <b className="jury-total">{p.total}<small>/100</small></b>}
                         </div>
-                        {!!p.scores?.length && <div className="jury-scores">
-                          {p.scores.map((s) => <span key={s.criterion}>{s.criterion} <b>{s.score}</b>/{s.max}</span>)}
-                        </div>}
+                        {!!p.scores?.length && (
+                          <div className="jury-scores">
+                            {p.scores.map((s) => <span key={s.criterion}>{s.criterion} <b>{s.score}</b>/{s.max}</span>)}
+                          </div>
+                        )}
                       </div>))}
                   </div>))}
               </div>)}

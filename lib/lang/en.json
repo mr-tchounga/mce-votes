@@ -167,6 +167,7 @@
  "too_many": "Too many attempts. Please wait a moment.",
  "locked_mode": "Not saved: this category already has votes, so its voting mode cannot change.",
  "expired": "Session expired. Please sign in again.",
+ "session_expired": "Session expired. Returning to the home page.",
  "invalid": "Please check the form.",
  "bad_photo": "Picture not accepted.",
  "name_required": "Name is required.",
