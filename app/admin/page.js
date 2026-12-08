@@ -21,7 +21,10 @@ export default function Event() {
   const [editing, setEditing] = useState(false);
   const shown = editing ? form : data.settings;
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
-  const setDate = (key) => (e) => setForm({ ...form, [key]: e.target.value ? new Date(e.target.value).getTime() : null });
+  const setDate = (key) => (e) => {
+    const value = e.currentTarget.value;
+    setForm((draft) => ({ ...draft, [key]: value ? new Date(value).getTime() : null }));
+  };
   async function save(e) {
     e.preventDefault();
     if (await run('saveEvent', form)) setEditing(false);
@@ -51,12 +54,13 @@ export default function Event() {
         <input className="form-check-input" type="checkbox" id="open" checked={!!shown.is_open} onChange={(e) => setForm({ ...form, is_open: e.target.checked })} />
         <label className="form-check-label" htmlFor="open">{t('voting_open')}</label>
       </div>
-      <label className="form-label" htmlFor="starts">{t('starts_at')}</label>
-      <input className="form-control mb-1" id="starts" type="datetime-local" value={toLocal(shown.starts_at)} onChange={setDate('starts')} />
-      <div className="form-text mb-3">{t('starts_help')}</div>
-      <label className="form-label" htmlFor="ends">{t('ends_at')}</label>
-      <input className="form-control mb-1" id="ends" type="datetime-local" value={toLocal(shown.ends_at)} onChange={setDate('ends')} />
-      <div className="form-text mb-3">{t('ends_help')}</div>
+      {[['starts_at', 'starts_help'], ['ends_at', 'ends_help']].map(([key, help]) => (
+        <div className="mb-3" key={key}>
+          <label className="form-label" htmlFor={key}>{t(key)}</label>
+          <input className="form-control mb-1" id={key} type="datetime-local" value={toLocal(shown[key])} onChange={setDate(key)} aria-describedby={help} />
+          <div className="form-text" id={help}>{t(help)}</div>
+        </div>
+      ))}
       <h2 className="h6 border-top pt-3">{t('welcome_page')}</h2>
       <label className="form-label" htmlFor="tagline">{t('tagline')}</label>
       <textarea className="form-control mb-3" id="tagline" rows="2" maxLength={240} placeholder={t('hero_default')} value={shown.tagline || ''} onChange={set('tagline')} />
