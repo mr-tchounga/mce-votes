@@ -78,6 +78,10 @@
 .faces { display: flex; margin-top: auto; padding-top: 1rem; min-height: 56px; } .faces .avatar { margin-right: -10px; border: 2px solid #2a0d12; }
 
 .nominee-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+@media (max-width: 767.98px) {
+  .nominee-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+  .nominee-grid > .nominee { width: min(94%, 20rem); justify-self: center; }
+}
 .strip { display: grid; grid-auto-flow: column; grid-auto-columns: 210px; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 12px; }
 .strip > * { scroll-snap-align: start; }
 .nominee { display: flex; flex-direction: column; text-align: center; padding: 10px 10px 12px; border: 1px solid var(--line); border-radius: 90px 90px 14px 14px; background: #2a0d12; transition: border-color .25s; }
