@@ -3,3 +3,16 @@ app.log
 .next
 data
 .git
+.github
+docs
+tests
+*.md
+.env
+.env.*
+!.env.example
+docker-compose.yml
+compose.yml
+Caddyfile
+Caddy.Dockerfile
+docker-entrypoint.sh
+AGENTS.md
