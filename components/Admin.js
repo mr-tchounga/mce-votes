@@ -26,7 +26,7 @@ export default function AdminShell({ children }) {
     if (e.status === 401 && e.message === 'expired') { setData(null); setSignedOut(true); }
     else setNotice({ kind: 'danger', message: e.message });
   }, []);
-  const load = useCallback(() => api('/api/admin').then((d) => { setData(d); setSignedOut(false); }).catch(fail), [fail]);
+  const load = useCallback(() => api('/api/admin').then((d) => { setData(d); setSignedOut(false); return d; }).catch(fail), [fail]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setNotice(null); }, [path]);
 
@@ -55,7 +55,7 @@ export default function AdminShell({ children }) {
   if (!data) return notice ? <Alert message={notice.message} /> : <Loading />;
 
   return (
-    <Context.Provider value={{ data, run, remove, fail, codes, saveCode: (id, code) => setCodes((c) => ({ ...c, [id]: code })) }}>
+    <Context.Provider value={{ data, run, remove, fail, reload: load, setNotice, codes, saveCode: (id, code) => setCodes((c) => ({ ...c, [id]: code })) }}>
       <div className="row">
         <div className="col-md-3">
           <div className="nav flex-md-column nav-pills gap-1 mb-3">

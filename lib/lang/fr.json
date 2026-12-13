@@ -229,5 +229,10 @@
  "banner": "Image de bannière",
  "remove_banner": "Retirer",
  "show_ranking": "Publier le classement pour tous",
- "show_ranking_help": "Affiche les positions et pourcentages dès le premier vote. Le nombre de votes reste caché."
+ "show_ranking_help": "Affiche les positions et pourcentages dès le premier vote. Le nombre de votes reste caché.",
+ "import_db": "Importer la base",
+ "import_db_help": "Remplace toutes les données par une sauvegarde votes.db. Les nominés et votes actuels sont écrasés.",
+ "import_db_confirm": "Remplacer la base en ligne par ce fichier ? Action irréversible.",
+ "import_db_ok": "Base importée",
+ "too_large": "Ce fichier est trop volumineux."
 }

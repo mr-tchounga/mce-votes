@@ -229,5 +229,10 @@
  "banner": "Banner picture",
  "remove_banner": "Remove",
  "show_ranking": "Publish the ranking to everyone",
- "show_ranking_help": "Shows positions and percentages from the first vote. Vote counts stay hidden."
+ "show_ranking_help": "Shows positions and percentages from the first vote. Vote counts stay hidden.",
+ "import_db": "Import database",
+ "import_db_help": "Replace all event data with a votes.db backup. Current nominees and votes are overwritten.",
+ "import_db_confirm": "Replace the live database with this file? This cannot be undone.",
+ "import_db_ok": "Database imported",
+ "too_large": "That file is too large."
 }

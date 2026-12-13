@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { shrinkWide } from '@/lib/client';
+import { putFile, shrinkWide } from '@/lib/client';
 import { useAdmin } from '@/components/Admin';
 import { useI18n } from '@/components/I18n';
 import ModeSelect from '@/components/ModeSelect';
@@ -16,9 +16,10 @@ const toLocal = (ms) => {
 
 export default function Event() {
   const { t } = useI18n();
-  const { data, run, fail } = useAdmin();
+  const { data, run, fail, reload, setNotice } = useAdmin();
   const [form, setForm] = useState(data.settings);
   const [editing, setEditing] = useState(false);
+  const [importing, setImporting] = useState(false);
   const shown = editing ? form : data.settings;
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
   const setDate = (key) => (e) => {
@@ -82,6 +83,30 @@ export default function Event() {
       </div>
       <div className="form-text mb-3">{t('show_ranking_help')}</div>
       </fieldset>
+      <div className="border-top pt-3">
+        <h2 className="h6">{t('import_db')}</h2>
+        <p className="form-text mb-2">{t('import_db_help')}</p>
+        <input className="form-control" id="import-db" type="file" accept=".db,application/x-sqlite3,application/octet-stream" disabled={importing}
+          onChange={async (e) => {
+            const input = e.target;
+            const file = input.files?.[0];
+            input.value = '';
+            if (!file) return;
+            if (!confirm(t('import_db_confirm'))) return;
+            setImporting(true);
+            setNotice(null);
+            try {
+              await putFile('/api/admin/database', file);
+              const next = await reload();
+              if (next?.settings) setForm(next.settings);
+              setNotice({ kind: 'success', message: 'import_db_ok' });
+            } catch (err) {
+              fail(err);
+            } finally {
+              setImporting(false);
+            }
+          }} />
+      </div>
     </form>
   );
 }
